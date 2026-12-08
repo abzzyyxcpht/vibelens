@@ -1,0 +1,32 @@
+{
+  "name": "vibelens",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "码镜 VibeLens — 端侧代码架构透视、缺陷锚定与 TRAE 修复契约编译工作台",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "audit:samples": "esbuild scripts/audit-samples.ts --bundle --platform=node --format=esm --outfile=node_modules/.cache/audit-samples.mjs --log-level=warning && node node_modules/.cache/audit-samples.mjs",
+    "audit:self": "esbuild scripts/audit-self.ts --bundle --platform=node --format=esm --outfile=node_modules/.cache/audit-self.mjs --log-level=warning && node node_modules/.cache/audit-self.mjs",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@babel/parser": "^7.28.4",
+    "fflate": "^0.8.2",
+    "react": "^19.1.1",
+    "react-dom": "^19.1.1",
+    "zustand": "^5.0.8"
+  },
+  "devDependencies": {
+    "@types/node": "^24.3.0",
+    "@types/react": "^19.1.13",
+    "@types/react-dom": "^19.1.9",
+    "@vitejs/plugin-react": "^5.0.2",
+    "esbuild": "^0.28.2",
+    "typescript": "^5.9.2",
+    "vite": "^7.1.5",
+    "vitest": "^3.2.4"
+  }
+}

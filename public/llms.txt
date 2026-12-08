@@ -1,0 +1,73 @@
+# 码镜 VibeLens
+
+> 端侧代码架构透视、缺陷锚定与 TRAE 修复契约编译工作台。面向 Vibe Coder：回答「问题在哪、改动会波及谁、如何让 TRAE 安全地改」。
+
+## 能力边界
+
+- Layer 0（零 API Key、零付费、断网可用）：目录 / ZIP / 公开 GitHub 仓库接入、真实 AST 解析、四层架构图、Tarjan SCC、冲击波、规则审计、供应链核验（可选联网）、TRAE 契约编译、健康护照与蓝图导出。
+- 语义深诊（可选增强）：只发送 AST 预切片（≤16000 字符），Key 仅存在于服务端环境变量，前端只调用同源 `/api/deep-audit`。
+- 多技术栈：JS / TS / JSX / TSX、Vue SFC（script / template / style 拆分）、Python 静态解析（导入、FastAPI / Flask 路由、硬编码密钥、eval / exec / subprocess）、CSS / HTML / JSON / Markdown / SQL。
+- 约束：最多 400 文件、单文件 320 KB、总量 12 MB、ZIP 24 MB；超出即拒绝并提示。
+
+## 不可破坏的约定
+
+1. 源码不上传：解析、建图、审计、冲击波与契约编译全部在浏览器内完成。
+2. 确定性：同一输入在同一版本下，文件顺序、节点顺序、缺陷顺序、契约文本逐字节一致。
+3. 可溯源：每条缺陷带规则 ID、CWE、文件路径、行号与脱敏摘录；契约写入手术靶点与冻结白名单。
+4. 不写死演示数据：内置样本走与其他接入方式完全相同的链路；空状态不伪装成分析结果。
+
+## 规则包格式 `vibelens.rulepack/1`
+
+```json
+{
+  "format": "vibelens.rulepack/1",
+  "name": "team-rules",
+  "rules": [
+    {
+      "id": "TEAM-001",
+      "title": "禁止直接使用 localStorage 存会话",
+      "category": "permission",
+      "cwe": "CWE-922",
+      "severity": "warning",
+      "description": "会话标识只允许 HttpOnly Cookie。",
+      "suggestion": "改用服务端签发的 HttpOnly + Secure + SameSite Cookie。",
+      "fileExtensions": ["ts", "tsx", "js", "jsx"],
+      "pattern": "localStorage\\.setItem\\(\\s*['\"`][^'\"`]*(token|session)",
+      "flags": "i"
+    }
+  ]
+}
+```
+
+- 只允许声明式正则规则；单包最多 50 条；导入前校验格式、扩展名白名单、正则语法与长度。
+- 规则 ID 统一加 `PACK-<name>-` 前缀；导入后可原样导出。
+
+## TRAE 契约输出（三件套）
+
+- `vibe-fix-spec.md`：人类可读修复规范，含缺陷证据、手术靶点、冻结白名单、验收步骤。
+- `vibe-guard.md`：修改护栏，规定禁止触碰的文件与必须保持的契约。
+- `vibe-project-skill.md`：项目专属 Skill（仅在语义深诊完成后生成）。
+- 编译为纯函数，不调用模型；确定性强，可重复生成。
+
+## 健康分与放行口径
+
+- 五维：安全 0.30 / 供应链 0.20 / 部署 0.22 / 架构 0.14 / 视觉 0.14。
+- 阻断门槛：安全或部署存在阻断 → 就绪分 ≤64；否则供应链阻断 → ≤74。
+- 上线健康护照导出 PNG 2x 与 Markdown；架构蓝图导出 SVG 与 PNG 2x。
+
+## 视觉与交互约束
+
+- 暖白工程纸底 `#FAF9F5`、1px 分割线、2–4px 圆角；禁止紫蓝渐变、毛玻璃、重阴影、Emoji、外链字体。
+- 数字、路径、行号、CWE 使用等宽字体与 `tabular-nums`；风险色只表达风险。
+
+## 隐私
+
+- 不读取、不回显服务端 Key；深诊切片在服务端二次校验体积、文件路径与行号。
+- GitHub 只读公开仓库；供应链只发送包名与版本到 OSV.dev / deps.dev / npm Registry。
+
+## 入口
+
+- 应用：`/`
+- 预填仓库：`/?repo=owner/name`（只预填 GitHub 接入表单，点击「读取」后才发起请求）
+- 直达样本：`/?sample=saas-ops-console`
+- 深诊代理：`/api/deep-audit`（GET 探活，POST 审计）

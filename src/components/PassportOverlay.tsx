@@ -1,0 +1,83 @@
+import { useMemo, useState } from 'react';
+import { buildHealthPassport } from '../core/health/metrics';
+import { PASSPORT_SIZE, renderPassportMarkdown, renderPassportSvg } from '../core/health/passport';
+import { downloadMarkdown, downloadPngFromSvg, safeFileName, svgDataUrl } from '../lib/export';
+import { useAppStore } from '../state/store';
+import { OverlayShell } from './OverlayShell';
+
+export function PassportOverlay() {
+  const snapshot = useAppStore((state) => state.healthSnapshot);
+  const setOverlay = useAppStore((state) => state.setOverlay);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const passport = useMemo(() => (snapshot ? buildHealthPassport(snapshot) : null), [snapshot]);
+  const svg = useMemo(() => (passport ? renderPassportSvg(passport) : ''), [passport]);
+  const close = () => setOverlay('none');
+
+  const exportPng = async () => {
+    if (!passport) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await downloadPngFromSvg(`${safeFileName(passport.label)}-passport@2x.png`, svg, 2);
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : '高清导出失败');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const exportMarkdown = () => {
+    if (!passport) return;
+    setError(null);
+    downloadMarkdown(`${safeFileName(passport.label)}-passport.md`, renderPassportMarkdown(passport));
+  };
+
+  return (
+    <OverlayShell
+      title="上线健康护照"
+      caption="端侧确定性审计生成 · 可直接贴进 README 或展示文档"
+      wide
+      onClose={close}
+    >
+      {!passport ? (
+        <p className="vl-empty">接入项目并完成扫描后生成护照。</p>
+      ) : (
+        <div className="vl-passport">
+          <div className="vl-passport-actions">
+            <div className="vl-passport-facts">
+              <span>
+                就绪分 <strong className="mono">{passport.readiness}</strong>
+              </span>
+              <span>{passport.verdictLabel}</span>
+              <span>
+                阻断 <strong className="mono">{passport.blockers}</strong>
+              </span>
+              <span>
+                风险包 <strong className="mono">{passport.packageRisks}</strong>
+              </span>
+            </div>
+            <div className="vl-passport-buttons">
+              <button className="btn" type="button" onClick={exportMarkdown}>
+                导出 Markdown
+              </button>
+              <button className="btn primary" type="button" disabled={busy} onClick={() => void exportPng()}>
+                {busy ? '导出中' : '导出 PNG 2x'}
+              </button>
+            </div>
+          </div>
+          {error && <p className="vl-error">{error}</p>}
+          <div className="vl-passport-frame">
+            <img
+              src={svgDataUrl(svg)}
+              width={PASSPORT_SIZE.width}
+              height={PASSPORT_SIZE.height}
+              alt={`${passport.label} 上线健康护照`}
+            />
+          </div>
+        </div>
+      )}
+    </OverlayShell>
+  );
+}

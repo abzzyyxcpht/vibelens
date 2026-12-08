@@ -1,0 +1,56 @@
+:root {
+  --paper: #f7f6f1;
+  --panel: #fffefb;
+  --ink: #20211d;
+  --ink-2: #55574f;
+  --line: #d9d5c8;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: "Segoe UI", "PingFang SC", sans-serif;
+  font-size: 13px;
+}
+
+.lab {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(220px, 1fr);
+  gap: 16px;
+  max-width: 1080px;
+  margin: 0 auto;
+  padding: 24px;
+}
+
+.comment-board,
+.profile {
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  background: var(--panel);
+  padding: 14px;
+}
+
+.comment-board h2 {
+  margin: 0 0 10px;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.badge {
+  display: inline-block;
+  border: 1px solid var(--line);
+  padding: 2px 6px;
+  font-family: "Cascadia Mono", Consolas, monospace;
+  font-size: 10px;
+  color: var(--ink-2);
+}
+
+.profile a {
+  color: var(--ink);
+  font-size: 12px;
+}

@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="码镜 VibeLens">
+  <rect width="64" height="64" fill="#FAF9F5"/>
+  <rect x="7.5" y="7.5" width="49" height="49" fill="none" stroke="#2E4A7D" stroke-width="1.5"/>
+  <path d="M20 44V20h10c6.6 0 11 4.4 11 10.6 0 4.2-2 7.5-5.6 9.2L44 44" fill="none" stroke="#1E1F1C" stroke-width="2"/>
+  <line x1="42" y1="18" x2="20" y2="46" stroke="#B23A2E" stroke-width="1.5"/>
+  <rect x="47" y="47" width="5" height="5" fill="#2E4A7D"/>
+</svg>

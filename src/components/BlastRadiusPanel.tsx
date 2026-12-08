@@ -1,0 +1,277 @@
+import { useMemo } from 'react';
+import { LAYER_LABEL } from '../core/types';
+import { formatNumber } from '../core/utils/hash';
+import { useAppStore } from '../state/store';
+import { EndpointProbe } from './EndpointProbe';
+
+export function BlastRadiusPanel() {
+  const blast = useAppStore((state) => state.blast);
+  const graph = useAppStore((state) => state.graph);
+  const findings = useAppStore((state) => state.findings);
+  const selectedFindingId = useAppStore((state) => state.selectedFindingId);
+  const checkedIds = useAppStore((state) => state.checkedIds);
+  const parsed = useAppStore((state) => state.parsed);
+  const supplyEvidence = useAppStore((state) => state.supplyEvidence);
+  const semanticRoles = useAppStore((state) => state.semanticRoles);
+  const selectNode = useAppStore((state) => state.selectNode);
+  const setChecked = useAppStore((state) => state.setChecked);
+  const setTab = useAppStore((state) => state.setTab);
+
+  const selectedFinding = useMemo(
+    () => findings.find((finding) => finding.id === selectedFindingId) ?? null,
+    [findings, selectedFindingId],
+  );
+
+  const targetNode = useMemo(
+    () => (blast ? graph.nodes.find((node) => node.kind === 'file' && node.path === blast.targetPath) ?? null : null),
+    [blast, graph.nodes],
+  );
+  const targetParsed = useMemo(
+    () => (blast && blast.targetKind === 'file' ? parsed.find((item) => item.path === blast.targetPath) ?? null : null),
+    [blast, parsed],
+  );
+  const endpoints = useMemo(
+    () => (targetParsed?.endpoints ?? []).filter((endpoint) => /^https?:\/\//i.test(endpoint.url)),
+    [targetParsed],
+  );
+  const routes = targetParsed?.routes ?? [];
+
+  const packageEvidence = useMemo(
+    () =>
+      blast?.targetKind === 'package' && blast.packageName
+        ? Object.values(supplyEvidence).find(
+            (item) => item.packageName === blast.packageName && item.ecosystem === blast.ecosystem,
+          ) ?? null
+        : null,
+    [blast, supplyEvidence],
+  );
+
+  if (!blast) {
+    return (
+      <div className="panel-scroll">
+        <div className="blast-empty">
+          在画布点击任意文件或外部包节点，或在缺陷列表点击任意缺陷，立即计算上下游冲击波、手术靶点与冻结白名单。
+        </div>
+      </div>
+    );
+  }
+
+  const isPackage = blast.targetKind === 'package';
+  const packageName = blast.packageName ?? blast.targetPath;
+  const targetFindings = isPackage
+    ? findings.filter((finding) => finding.scope.kind === 'package' && finding.scope.packageName === packageName)
+    : findings.filter((finding) => finding.file === blast.targetPath);
+  const allChecked =
+    targetFindings.length > 0 && targetFindings.every((finding) => checkedIds.includes(finding.id));
+  const filledSegments = Math.round(blast.score / 10);
+  const high = blast.score >= 60;
+  const semanticRole = !isPackage ? semanticRoles[blast.targetPath] : undefined;
+
+  return (
+    <div className="panel-scroll">
+      <div className="blast-scroll">
+        <div className="blast-target">
+          <div className="path">{isPackage ? `pkg:${blast.ecosystem}:${packageName}` : blast.targetPath}</div>
+          <div className="sub">
+            {isPackage
+              ? `${packageEvidence?.ecosystem ?? blast.ecosystem} · ${packageEvidence?.requestedVersion ?? '未声明版本'} → ${
+                  packageEvidence?.resolvedVersion ?? 'unknown'
+                } · 直接 import ${blast.directImporters.length}`
+              : `${targetNode ? LAYER_LABEL[targetNode.layer] : '未知层'} · ${targetNode?.loc ?? 0} 行 · IN ${
+                  targetNode?.fanIn ?? 0
+                } OUT ${targetNode?.fanOut ?? 0}`}
+          </div>
+          {selectedFinding && <div className="finding-title">{selectedFinding.title}</div>}
+          {semanticRole && <div className="semantic-note-block">AI 语义：{semanticRole}</div>}
+        </div>
+
+        <div className="score-row">
+          <span className="score-label">Impact</span>
+          <div className="score-bar">
+            {Array.from({ length: 10 }, (_, index) => (
+              <span
+                key={index}
+                className={`score-seg ${index < filledSegments ? 'on' : ''} ${high ? 'high' : ''}`}
+              />
+            ))}
+          </div>
+          <span className="score-value">{blast.score}</span>
+        </div>
+
+        <div className="metric-grid">
+          <div className="metric">
+            <div className="metric-label">波及文件</div>
+            <div className="metric-value">{formatNumber(blast.metrics.affectedFiles)}</div>
+          </div>
+          <div className="metric">
+            <div className="metric-label">影响行数</div>
+            <div className="metric-value">{formatNumber(blast.metrics.affectedLoc)}</div>
+          </div>
+          <div className="metric">
+            <div className="metric-label">跨层边</div>
+            <div className="metric-value">{formatNumber(blast.metrics.crossLayerEdges)}</div>
+          </div>
+          <div className="metric">
+            <div className="metric-label">外部契约</div>
+            <div className="metric-value">{formatNumber(blast.metrics.externalContracts)}</div>
+          </div>
+          <div className="metric">
+            <div className="metric-label">环内文件</div>
+            <div className="metric-value">{formatNumber(blast.metrics.cycleMembers)}</div>
+          </div>
+          <div className="metric">
+            <div className="metric-label">扇入 / 扇出</div>
+            <div className="metric-value">
+              {blast.metrics.fanIn}/{blast.metrics.fanOut}
+            </div>
+          </div>
+        </div>
+
+        {routes.length > 0 && (
+          <>
+            <div className="section-head">
+              <h3>服务端路由</h3>
+              <span>{routes.length}</span>
+            </div>
+            <div className="route-list">
+              {routes.map((route) => (
+                <div className="route-row" key={`${route.method}:${route.path}:${route.line}`}>
+                  <span className="probe-method">{route.method}</span>
+                  <span className="probe-url">{route.path}</span>
+                  <span className="probe-line">L{route.line}</span>
+                </div>
+              ))}
+            </div>
+          </>
+        )}
+
+        <EndpointProbe endpoints={endpoints} />
+
+        {isPackage && (
+          <>
+            <div className="section-head">
+              <h3>供应链证据</h3>
+              <span>{packageEvidence?.sources.join(' / ') || 'WAITING'}</span>
+            </div>
+            {packageEvidence ? (
+              <div className="supply-panel">
+                <div className="supply-meta">
+                  <span className={`stamp ${packageEvidence.risk === 'blocker' ? 'blocker' : packageEvidence.risk === 'warning' ? 'warning' : packageEvidence.risk === 'ok' ? 'ok' : 'missing'}`}>
+                    {packageEvidence.risk.toUpperCase()}
+                  </span>
+                  <span>{packageEvidence.licenses.join(' / ') || 'license unknown'}</span>
+                  <span>{typeof packageEvidence.scorecard === 'number' ? `SCORECARD ${packageEvidence.scorecard.toFixed(1)}` : 'SCORECARD N/A'}</span>
+                  <span>{packageEvidence.safeVersion ? `SAFE ${packageEvidence.safeVersion}` : 'SAFE unknown'}</span>
+                </div>
+                <ul className="supply-reasons">
+                  {packageEvidence.reasons.map((reason) => (
+                    <li key={reason}>{reason}</li>
+                  ))}
+                </ul>
+                {packageEvidence.vulnerabilities.length > 0 && (
+                  <div className="supply-vulns">
+                    {packageEvidence.vulnerabilities.slice(0, 6).map((vuln) => (
+                      <a
+                        key={vuln.id}
+                        className="supply-vuln"
+                        href={vuln.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >
+                        <span>{vuln.id}</span>
+                        <span>{vuln.severity}</span>
+                        <span>{vuln.fixed ? `fixed ${vuln.fixed}` : 'no fixed version'}</span>
+                      </a>
+                    ))}
+                  </div>
+                )}
+              </div>
+            ) : (
+              <div className="blank-note">供应链核验尚未返回；当前仍可执行结构冲击波与契约编译。</div>
+            )}
+
+            <div className="section-head">
+              <h3>直接 import 文件</h3>
+              <span>{blast.directImporters.length}</span>
+            </div>
+            <div className="file-list">
+              {blast.directImporters.length === 0 && <div className="blank-note">没有源码文件直接 import 该包。</div>}
+              {blast.directImporters.map((path) => (
+                <button key={path} className="file-item" type="button" onClick={() => selectNode(path)}>
+                  <div className="path">{path}</div>
+                  <div className="reason">点击查看该文件的代码冲击波</div>
+                </button>
+              ))}
+            </div>
+          </>
+        )}
+
+        <div className="section-head">
+          <h3>手术靶点 / 允许修改</h3>
+          <span>{blast.surgicalTargets.length}</span>
+        </div>
+        <div className="file-list">
+          {blast.surgicalTargets.map((target) => (
+            <button
+              key={target.path}
+              className="file-item"
+              type="button"
+              onClick={() => selectNode(target.path)}
+              title="点击将靶点切换为该文件"
+            >
+              <div className="path">{target.path}</div>
+              <div className="reason">
+                {target.reason}
+                {target.findingIds.length > 0 ? ` · 关联 ${target.findingIds.length} 条缺陷` : ''}
+              </div>
+            </button>
+          ))}
+        </div>
+
+        <div className="section-head">
+          <h3>冻结白名单 / 严禁改动</h3>
+          <span>{blast.frozenWhitelist.length}</span>
+        </div>
+        <div className="file-list">
+          {blast.frozenWhitelist.length === 0 && <div className="blank-note">当前靶点没有需要冻结的文件。</div>}
+          {blast.frozenWhitelist.map((item) => (
+            <div className="file-item" key={item.path}>
+              <div className="path">
+                <span className="tag">FROZEN</span>
+                {item.path}
+              </div>
+              <div className="reason">
+                {item.reason} · 深度 {item.depth}
+              </div>
+            </div>
+          ))}
+        </div>
+
+        <div className="section-head">
+          <h3>算法结论</h3>
+          <span>DETERMINISTIC</span>
+        </div>
+        <ul className="narrative">
+          {blast.narrative.map((line) => (
+            <li key={line}>{line}</li>
+          ))}
+        </ul>
+
+        <div className="blast-actions">
+          <button
+            className="btn tiny"
+            type="button"
+            disabled={targetFindings.length === 0}
+            onClick={() => setChecked(targetFindings.map((finding) => finding.id), !allChecked)}
+          >
+            {allChecked ? '取消勾选' : '勾选'}
+            {isPackage ? '该包' : '该靶点'} {targetFindings.length} 条
+          </button>
+          <button className="btn tiny primary" type="button" onClick={() => setTab('contract')}>
+            契约编译
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}

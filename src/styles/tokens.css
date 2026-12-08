@@ -1,0 +1,98 @@
+:root {
+  --paper: #faf9f5;
+  --rail: #f3f1ea;
+  --panel: #fffefb;
+  --panel-sunk: #f5f3ec;
+
+  --ink: #1e1f1c;
+  --ink-2: #4a4c46;
+  --ink-3: #6a6c63;
+
+  --line: #dad6ca;
+  --line-strong: #bfbaac;
+
+  --indigo: #2e4a7d;
+  --indigo-soft: #e8ebf2;
+  --indigo-deep: #223859;
+
+  --seal-block: #b23a2e;
+  --seal-block-soft: #f6e7e3;
+  --seal-warn: #b7791f;
+  --seal-warn-ink: #8a5a12;
+  --seal-warn-soft: #f7efdf;
+  --seal-missing: #6b6f73;
+  --seal-missing-soft: #ecebe7;
+  --seal-ok: #2f6b4f;
+  --seal-ok-soft: #e6efe8;
+
+  --mono: ui-monospace, "Cascadia Code", "JetBrains Mono", "SFMono-Regular", "Cascadia Mono",
+    "Segoe UI Mono", Consolas, "Liberation Mono", monospace;
+  --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "MiSans", "HarmonyOS Sans SC", "PingFang SC",
+    "Hiragino Sans GB", "Microsoft YaHei UI", "Microsoft YaHei", "Noto Sans SC", sans-serif;
+
+  --top-h: 50px;
+  --status-h: 26px;
+  --radius: 3px;
+  --tab-h: 40px;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  overflow: hidden;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--sans);
+  font-size: 12.5px;
+  line-height: 1.45;
+  font-feature-settings: "tnum" 1;
+  font-optical-sizing: auto;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+button,
+input,
+select {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+[tabindex]:focus-visible {
+  outline: 1px solid var(--indigo);
+  outline-offset: 1px;
+}
+
+::selection {
+  background: var(--indigo-soft);
+}
+
+.mono {
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}

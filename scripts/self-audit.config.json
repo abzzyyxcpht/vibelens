@@ -1,0 +1,22 @@
+{
+  "format": "vibelens.selfaudit/1",
+  "ignore": [
+    {
+      "prefix": "samples/saas-ops-console/",
+      "reason": "内置样本是故意保留真实缺陷的演示源码，必须走与其他接入方式完全相同的解析与审计链路"
+    },
+    {
+      "prefix": "samples/ghpages-hollow-launch/",
+      "reason": "内置样本包含故意保留的部署崩坏与空壳代码，用于验证规则命中，不能计入自身质量"
+    },
+    {
+      "prefix": "samples/xss-coupling-lab/",
+      "reason": "内置样本包含故意保留的 XSS 与循环依赖，用于验证冲击波与 SCC 口径"
+    },
+    {
+      "file": "core/audit/rules/visual.ts",
+      "ruleIds": ["VIS-001", "VIS-002", "VIS-003"],
+      "reason": "该文件定义 AI 配色、渐变与毛玻璃的识别模式，模式字面量会被自身规则命中；属于规则定义而非界面实现"
+    }
+  ]
+}
