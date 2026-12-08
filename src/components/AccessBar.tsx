@@ -28,6 +28,7 @@ export function AccessBar() {
   const ingestZip = useAppStore((state) => state.ingestZip);
   const ingestGithubRepo = useAppStore((state) => state.ingestGithubRepo);
   const loadSample = useAppStore((state) => state.loadSample);
+  const reset = useAppStore((state) => state.reset);
   const runSemanticAudit = useAppStore((state) => state.runSemanticAudit);
   const compileContract = useAppStore((state) => state.compileContract);
   const setTab = useAppStore((state) => state.setTab);
@@ -108,19 +109,19 @@ export function AccessBar() {
 
   return (
     <header className="access-bar v3">
-      <div className="brand">
-        <div className="brand-mark" aria-hidden="true">
+      <button className="brand" type="button" title="返回首页" aria-label="返回首页" onClick={() => reset()}>
+        <span className="brand-mark" aria-hidden="true">
           <svg viewBox="0 0 24 24">
             <circle cx="12" cy="12" r="7.2" />
             <circle cx="12" cy="12" r="2.2" />
             <path d="M12 2.2v3.2M12 18.6v3.2M2.2 12h3.2M18.6 12h3.2" />
           </svg>
-        </div>
-        <div className="brand-words">
+        </span>
+        <span className="brand-words">
           <span className="brand-name">码镜</span>
           <span className="brand-sub">VibeLens</span>
-        </div>
-      </div>
+        </span>
+      </button>
 
       <div className="project-switch">
         <button
@@ -147,6 +148,20 @@ export function AccessBar() {
 
         {menu === 'project' && (
           <div className="bar-popover project-popover" role="menu">
+            {source && (
+              <button
+                className="popover-home"
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  closeMenu();
+                  reset();
+                }}
+              >
+                <span aria-hidden="true">←</span>
+                返回首页
+              </button>
+            )}
             <div className="popover-section">接入项目</div>
             <div className="popover-actions">
               <button type="button" disabled={busy} onClick={() => folderRef.current?.click()}>
