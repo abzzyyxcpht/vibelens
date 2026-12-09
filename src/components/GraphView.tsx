@@ -142,6 +142,10 @@ export function GraphView() {
     const stage = stageRef.current;
     if (!stage) return;
     const onWheel = (event: WheelEvent) => {
+      // 空态落地页覆盖在画布上：滚轮必须交给 landing-wrap 滚动，不能被子图缩放拦截。
+      const target = event.target as HTMLElement | null;
+      if (target?.closest('.landing-wrap')) return;
+      if (stage.querySelector('.landing-wrap')) return;
       event.preventDefault();
       setView((current) => ({
         ...current,

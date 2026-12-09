@@ -1,6 +1,6 @@
 /* 码镜 VibeLens — 静态外壳缓存。所有缓存键均相对 SW 作用域，兼容子路径托管。 */
-const CACHE = 'vibelens-shell-v3';
-const SHELL = ['./', './index.html', './manifest.webmanifest', './favicon.svg'];
+const CACHE = 'vibelens-shell-v4';
+const SHELL = ['./', './index.html', './manifest.webmanifest', './favicon.svg', './logo.svg'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(

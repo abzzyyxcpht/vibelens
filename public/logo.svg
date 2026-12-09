@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="码镜 VibeLens 标记">
+  <rect width="512" height="512" rx="112" fill="#0f172a"/>
+  <circle cx="256" cy="256" r="194" fill="none" stroke="#ffffff" stroke-width="14"/>
+  <path d="M256 62a194 194 0 0 1 0 388Z" fill="#ffffff"/>
+  <circle cx="256" cy="256" r="150" fill="none" stroke="#ffffff" stroke-width="7" stroke-dasharray="12 42" opacity="0.55"/>
+  <circle cx="256" cy="256" r="102" fill="none" stroke="#0f172a" stroke-width="20"/>
+  <path d="M256 26v44M256 442v44M26 256h44M442 256h44" stroke="#ffffff" stroke-width="14" stroke-linecap="round"/>
+  <circle cx="349" cy="160" r="25" fill="#2563eb"/>
+</svg>

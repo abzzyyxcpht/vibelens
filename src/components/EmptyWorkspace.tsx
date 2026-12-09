@@ -94,6 +94,27 @@ export function EmptyWorkspace() {
           </div>
 
           <div className="landing-visual" aria-hidden="true">
+            <div className="lens-art">
+              <svg viewBox="0 0 420 420" fill="none">
+                <circle className="lens-orbit" cx="210" cy="210" r="198" />
+                <circle className="lens-ticks" cx="210" cy="210" r="176" />
+                <circle className="lens-ring" cx="210" cy="210" r="148" />
+                <circle className="lens-ring inner" cx="210" cy="210" r="108" />
+                <path
+                  className="lens-aperture"
+                  d="M210 124 284.5 167 284.5 253 210 296 135.5 253 135.5 167Z"
+                />
+                <path
+                  className="lens-aperture inner"
+                  d="M210 152 260.2 181 260.2 239 210 268 159.8 239 159.8 181Z"
+                />
+                <path className="lens-axis" d="M210 18v54M210 348v54M18 210h54M348 210h54" />
+                <circle className="lens-glint" cx="300" cy="112" r="5" />
+                <text className="lens-caption" x="210" y="410" textAnchor="middle">
+                  OPTICAL CODE REVIEW · VL/01
+                </text>
+              </svg>
+            </div>
             <div className="preview-card">
               <div className="preview-head">
                 <span>实时检查</span>

@@ -755,6 +755,7 @@ npm run build
 - `.trae/` 写入：只允许写入项目根下 `.trae/`；写入前预览目标路径、是否存在与现有内容；支持覆盖 / 合并两种模式；拒绝绝对路径、`..` 穿越与目录逃逸；返回逐文件结果与错误。
 - 启动与 E2E：支持 `VIBELENS_OPEN` 指定启动项目；`project:open-at` 仅在 `VIBELENS_E2E=1` 时开放，用于自动化验证，生产双击不暴露任意路径读取。
 - 打包：`npm run desktop:pack` 产出 `release/VibeLens-<version>-portable.exe`；`npm run desktop:installer` 产出 NSIS 安装包；`release/` 与下载缓存不进入 Git。
+- 打包可靠性：`build.electronDist` 指向 `node_modules/electron/dist`，electron-builder 直接复制本地 Electron 运行时，不再依赖镜像下载；NSIS 工具与图标工具仍走 electron-builder 缓存。
 - 验证：打包后的 portable EXE 实测可启动、加载 `vibelens://app/index.html`、识别桌面桥、绑定 3 文件测试项目、切换监听、写入 `.trae/rules/packaged-smoke.md`、打开命令面板与深色主题。
 
 ### 17.20 驾驶舱信息架构与双主题
@@ -769,5 +770,15 @@ npm run build
 - 可调分栏：架构页网格第三列为 `--drawer-w`，指针拖动与方向键调整 340–640px，`localStorage` 持久化，双击复位；移动端隐藏分隔条并回退单列。
 - 命令面板：`Ctrl/Cmd + K` 打开；只提供命令、视图、样本、文件与缺陷的确定性条目，不提供自由文本输入，避免安全扫描对受控输入的误报。
 - 响应式：≤820px 保留单列与底部面板切换器；桌面画布 `ResizeObserver` 在分栏拖动时重算缩放，避免节点溢出。
+
+### 17.21 光学艺术语言与滚轮修复
+
+- 品牌标记：32 视图 / 512 资产两套矢量几何，圆镜沿垂直光轴分为实心与留白两半；外圈刻度、虚线轨道与蓝色焦点构成「镜」的抽象。应用内用 `BrandMark` 内联 SVG，favicon / PWA / Windows 图标由同一 SVG 派生。
+- 落地页艺术层：`lens-art` 以 420×420 光学图纸承载同心圆、六边光圈与轴线；`landing` 左侧刻度尺与 `VL / 2026` 竖排索引；点阵纸底用 22px 径向点阵；`preview-card` 四角注册标记；章节标题接 1px 引线；样本卡与功能卡加入镜头圆环局部。
+- 工作台艺术层：主区与侧栏使用同一 22px 点阵纸底；侧栏右缘 10px 刻度尺；侧栏底部 42px 光圈徽记；全部 `pointer-events: none`，不进入可访问名称与业务数据。
+- 双主题：深色主题下点阵改为 4.5% 白色，镜头图纸线条继承 `--line / --line-strong`，蓝色焦点切换为 `#3b82f6`；不新增紫蓝渐变或毛玻璃。
+- 滚轮修复：`GraphView` 的缩放监听不再拦截 `.landing-wrap` 内的 wheel；落地页 `overflow-x: hidden / overflow-y: auto`；风险中心 `.defect-list` 独立 `overflow-y: auto`，发射台沿用整卡滚动，时间机器沿用 `.timeline-layout` 滚动。
+- 窗口按键：桌面端改用 3 个内联 SVG 图标按钮（最小化横线、最大化方框、关闭叉），34×32px、分组 1px 边框与分隔、9px 圆角；关闭键悬停 `--seal-block`；`-webkit-app-region: no-drag` 保持可点击。
+- 图标一致性：`public/logo.svg`、`favicon.svg`、`icons/icon-192/512` 与 `icon-maskable-512` 全部更新；manifest 背景 / 主题色同步为 `#f6f7f9`。
 
 

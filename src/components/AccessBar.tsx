@@ -4,6 +4,7 @@ import { presetLabel } from '../core/audit/presets';
 import { formatBytes, formatNumber } from '../core/utils/hash';
 import { SAMPLE_PROJECTS } from '../samples/manifest';
 import { useAppStore } from '../state/store';
+import { BrandMark } from './BrandMark';
 
 const directoryProps = { webkitdirectory: '', directory: '' } as unknown as InputHTMLAttributes<HTMLInputElement>;
 
@@ -118,13 +119,7 @@ export function AccessBar() {
   return (
     <header className="access-bar v3">
       <button className="brand" type="button" title="返回首页" aria-label="返回首页" onClick={() => reset()}>
-        <span className="brand-mark" aria-hidden="true">
-          <svg viewBox="0 0 24 24">
-            <circle cx="12" cy="12" r="7.2" />
-            <circle cx="12" cy="12" r="2.2" />
-            <path d="M12 2.2v3.2M12 18.6v3.2M2.2 12h3.2M18.6 12h3.2" />
-          </svg>
-        </span>
+        <BrandMark />
         <span className="brand-words">
           <span className="brand-name">码镜</span>
           <span className="brand-sub">VibeLens</span>
@@ -439,25 +434,34 @@ export function AccessBar() {
           <div className="window-controls" aria-label="窗口控制">
             <button
               type="button"
+              title="最小化"
               aria-label="最小化"
               onClick={() => void window.vibelens?.windowControl('minimize')}
             >
-              —
+              <svg viewBox="0 0 12 12" fill="none" aria-hidden="true">
+                <path d="M2.2 6h7.6" />
+              </svg>
             </button>
             <button
               type="button"
-              aria-label="最大化"
+              title="最大化 / 还原"
+              aria-label="最大化或还原"
               onClick={() => void window.vibelens?.windowControl('maximize')}
             >
-              □
+              <svg viewBox="0 0 12 12" fill="none" aria-hidden="true">
+                <rect x="2.4" y="2.4" width="7.2" height="7.2" rx="0.7" />
+              </svg>
             </button>
             <button
               className="close"
               type="button"
+              title="关闭"
               aria-label="关闭"
               onClick={() => void window.vibelens?.windowControl('close')}
             >
-              ×
+              <svg viewBox="0 0 12 12" fill="none" aria-hidden="true">
+                <path d="M2.6 2.6l6.8 6.8M9.4 2.6l-6.8 6.8" />
+              </svg>
             </button>
           </div>
         )}
