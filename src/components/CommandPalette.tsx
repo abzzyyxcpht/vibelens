@@ -85,6 +85,14 @@ export function CommandPalette({ onClose }: Props) {
         run: () => setOverlay('passport'),
       },
       {
+        id: 'settings',
+        label: '打开设置',
+        hint: '外观 / 动效 / 密度',
+        group: '设置',
+        keepOverlay: true,
+        run: () => setOverlay('settings'),
+      },
+      {
         id: 'rules',
         label: '打开规则与扩展',
         hint: '规则集',

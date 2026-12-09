@@ -2,6 +2,7 @@ import { useRef } from 'react';
 import type { ChangeEvent, InputHTMLAttributes } from 'react';
 import { SAMPLE_PROJECTS } from '../samples/manifest';
 import { useAppStore } from '../state/store';
+import { BrandMark } from './BrandMark';
 
 const directoryProps = { webkitdirectory: '', directory: '' } as unknown as InputHTMLAttributes<HTMLInputElement>;
 
@@ -36,6 +37,10 @@ export function EmptyWorkspace() {
     <div className="landing-wrap">
       <div className="landing-glow" aria-hidden="true" />
       <div className="landing">
+        <div className="edition-strip" aria-hidden="true">
+          <span className="mono">VIBELENS / LOCAL-FIRST CODE INTELLIGENCE</span>
+          <span className="mono">VOL. 01 · 2026</span>
+        </div>
         <section className="landing-hero">
           <div className="landing-copy">
             <span className="landing-eyebrow">AI CODE REVIEW · LOCAL FIRST</span>
@@ -100,14 +105,11 @@ export function EmptyWorkspace() {
                 <circle className="lens-ticks" cx="210" cy="210" r="176" />
                 <circle className="lens-ring" cx="210" cy="210" r="148" />
                 <circle className="lens-ring inner" cx="210" cy="210" r="108" />
-                <path
-                  className="lens-aperture"
-                  d="M210 124 284.5 167 284.5 253 210 296 135.5 253 135.5 167Z"
-                />
-                <path
-                  className="lens-aperture inner"
-                  d="M210 152 260.2 181 260.2 239 210 268 159.8 239 159.8 181Z"
-                />
+                <g className="lens-iris" transform="translate(210 210) scale(4.9) translate(-32 -32)">
+                  <circle cx="32" cy="32" r="25" />
+                  <path d="M56 32 37 40.66M44 52.78 27 40.66M20 52.78 22 32M8 32 27 23.34M20 11.22 37 23.34" />
+                  <path className="iris-accent" d="M44 11.22 42 32" />
+                </g>
                 <path className="lens-axis" d="M210 18v54M210 348v54M18 210h54M348 210h54" />
                 <circle className="lens-glint" cx="300" cy="112" r="5" />
                 <text className="lens-caption" x="210" y="410" textAnchor="middle">
@@ -274,7 +276,13 @@ export function EmptyWorkspace() {
         </section>
 
         <footer className="landing-footer">
-          <span>码镜 VibeLens</span>
+          <span className="footer-brand">
+            <BrandMark />
+            <span>
+              <b>码镜 VibeLens</b>
+              <em className="mono">OPTICAL CODE INTELLIGENCE</em>
+            </span>
+          </span>
           <span>端侧 · 零 Key · 确定性</span>
           <span>源码不出浏览器</span>
         </footer>

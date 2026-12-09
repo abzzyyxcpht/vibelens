@@ -4,10 +4,15 @@ import App from './App';
 import './styles/tokens.css';
 import './styles/app.css';
 import './styles/modern.css';
+import './styles/optical.css';
 
 try {
   const theme = localStorage.getItem('vibelens.theme');
   document.documentElement.dataset.theme = theme === 'darkroom' ? 'darkroom' : 'gallery';
+  document.documentElement.dataset.density =
+    localStorage.getItem('vibelens.density') === 'compact' ? 'compact' : 'comfortable';
+  document.documentElement.dataset.motion =
+    localStorage.getItem('vibelens.motion') === 'reduced' ? 'reduced' : 'full';
 } catch {
   document.documentElement.dataset.theme = 'gallery';
 }

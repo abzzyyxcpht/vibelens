@@ -10,6 +10,8 @@ contextBridge.exposeInMainWorld('vibelens', {
   isDesktop: true,
   appInfo: () => ipcRenderer.invoke('app:info'),
   windowControl: (action) => ipcRenderer.invoke('window:control', action),
+  windowState: () => ipcRenderer.invoke('window:state'),
+  onWindowState: (callback) => subscribe('window:state', callback),
   pickProject: () => ipcRenderer.invoke('project:pick'),
   openProjectAt: (root) => ipcRenderer.invoke('project:open-at', root),
   readProject: () => ipcRenderer.invoke('project:read'),

@@ -31,7 +31,8 @@ const START_Y = 42;
 
 function computeLayout(nodes: ArchitectureNode[], width: number): Layout {
   const colWidth = width / 4;
-  const nodeWidth = Math.max(120, colWidth - 24);
+  // 窄屏下允许节点压缩到 64px，避免四列节点互相覆盖并被画布裁切。
+  const nodeWidth = Math.max(width < 560 ? 64 : 120, colWidth - 24);
   const byLayer: Record<LayerId, ArchitectureNode[]> = { ui: [], logic: [], data: [], external: [] };
   for (const node of nodes) byLayer[node.layer].push(node);
 

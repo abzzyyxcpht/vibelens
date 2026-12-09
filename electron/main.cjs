@@ -371,7 +371,7 @@ function createWindow() {
     minHeight: 680,
     frame: false,
     show: false,
-    backgroundColor: '#f6f7f9',
+    backgroundColor: '#f1f0ea',
     title: '码镜 VibeLens',
     webPreferences: {
       preload: path.join(__dirname, 'preload.cjs'),
@@ -383,6 +383,15 @@ function createWindow() {
   });
 
   mainWindow.once('ready-to-show', () => mainWindow.show());
+
+  const sendWindowState = () => {
+    if (!mainWindow || mainWindow.isDestroyed()) return;
+    mainWindow.webContents.send('window:state', { maximized: mainWindow.isMaximized() });
+  };
+  mainWindow.on('maximize', sendWindowState);
+  mainWindow.on('unmaximize', sendWindowState);
+  mainWindow.on('enter-full-screen', sendWindowState);
+  mainWindow.on('leave-full-screen', sendWindowState);
 
   const devUrl = process.env.VIBELENS_DEV_URL;
   if (devUrl) {
@@ -419,14 +428,18 @@ ipcMain.handle('app:info', () => ({
 }));
 
 ipcMain.handle('window:control', (_event, action) => {
-  if (!mainWindow) return false;
+  if (!mainWindow) return { maximized: false };
   if (action === 'minimize') mainWindow.minimize();
   else if (action === 'maximize') {
     if (mainWindow.isMaximized()) mainWindow.unmaximize();
     else mainWindow.maximize();
   } else if (action === 'close') mainWindow.close();
-  return true;
+  return { maximized: mainWindow.isMaximized() };
 });
+
+ipcMain.handle('window:state', () => ({
+  maximized: mainWindow ? mainWindow.isMaximized() : false,
+}));
 
 ipcMain.handle('project:pick', async () => {
   if (!mainWindow) return null;

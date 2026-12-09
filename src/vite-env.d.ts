@@ -47,7 +47,9 @@ interface VibelensAppInfo {
 interface VibelensBridge {
   isDesktop: true;
   appInfo(): Promise<VibelensAppInfo>;
-  windowControl(action: 'minimize' | 'maximize' | 'close'): Promise<boolean>;
+  windowControl(action: 'minimize' | 'maximize' | 'close'): Promise<{ maximized: boolean }>;
+  windowState(): Promise<{ maximized: boolean }>;
+  onWindowState(callback: (state: { maximized: boolean }) => void): () => void;
   pickProject(): Promise<VibelensProject | null>;
   openProjectAt(root: string): Promise<VibelensProject>;
   readProject(): Promise<VibelensProject | null>;

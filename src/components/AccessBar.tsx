@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { ChangeEvent, FormEvent, InputHTMLAttributes } from 'react';
 import { presetLabel } from '../core/audit/presets';
 import { formatBytes, formatNumber } from '../core/utils/hash';
@@ -51,6 +51,26 @@ export function AccessBar() {
   const [githubOpen, setGithubOpen] = useState(initialRepoInput().length > 0);
   const [githubValue, setGithubValue] = useState(initialRepoInput);
   const [shareState, setShareState] = useState<'idle' | 'copied' | 'manual'>('idle');
+  const [maximized, setMaximized] = useState(false);
+
+  useEffect(() => {
+    const bridge = typeof window !== 'undefined' ? window.vibelens : undefined;
+    if (!bridge) return;
+    let cancelled = false;
+    void bridge
+      .windowState()
+      .then((state) => {
+        if (!cancelled) setMaximized(state.maximized);
+      })
+      .catch(() => {
+        /* 窗口状态读取失败时保持普通态 */
+      });
+    const off = bridge.onWindowState((state) => setMaximized(state.maximized));
+    return () => {
+      cancelled = true;
+      off();
+    };
+  }, []);
 
   const busy = phase === 'ingesting' || phase === 'parsing';
   const ready = phase === 'ready' && files.length > 0;
@@ -117,7 +137,14 @@ export function AccessBar() {
         : 'AST 预切片后请求同源代理，源码不上传';
 
   return (
-    <header className="access-bar v3">
+    <header
+      className="access-bar v3"
+      onDoubleClick={(event) => {
+        const target = event.target as HTMLElement;
+        if (target.closest('button, input, a, .project-switch, .window-controls')) return;
+        void window.vibelens?.windowControl('maximize').then((state) => setMaximized(state.maximized));
+      }}
+    >
       <button className="brand" type="button" title="返回首页" aria-label="返回首页" onClick={() => reset()}>
         <BrandMark />
         <span className="brand-words">
@@ -146,8 +173,10 @@ export function AccessBar() {
             </span>
           </span>
           <span className="pill-barcode" aria-hidden="true" />
-          <span className="pill-caret" aria-hidden="true">
-            {menu === 'project' ? '▴' : '▾'}
+          <span className={`pill-caret${menu === 'project' ? ' open' : ''}`} aria-hidden="true">
+            <svg viewBox="0 0 10 10" fill="none">
+              <path d="m2.2 3.8 2.8 2.8 2.8-2.8" />
+            </svg>
           </span>
         </button>
 
@@ -366,6 +395,17 @@ export function AccessBar() {
               role="menuitem"
               onClick={() => {
                 closeMenu();
+                setOverlay('settings');
+              }}
+            >
+              <span>设置</span>
+              <span className="menu-caption">外观 / 动效 / 密度</span>
+            </button>
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                closeMenu();
                 setTheme(theme === 'gallery' ? 'darkroom' : 'gallery');
               }}
             >
@@ -444,12 +484,21 @@ export function AccessBar() {
             </button>
             <button
               type="button"
-              title="最大化 / 还原"
-              aria-label="最大化或还原"
-              onClick={() => void window.vibelens?.windowControl('maximize')}
+              title={maximized ? '还原' : '最大化'}
+              aria-label={maximized ? '还原窗口' : '最大化窗口'}
+              onClick={() => {
+                void window.vibelens?.windowControl('maximize').then((state) => setMaximized(state.maximized));
+              }}
             >
               <svg viewBox="0 0 12 12" fill="none" aria-hidden="true">
-                <rect x="2.4" y="2.4" width="7.2" height="7.2" rx="0.7" />
+                {maximized ? (
+                  <>
+                    <rect x="3.4" y="2.2" width="6.2" height="6.2" rx="0.6" />
+                    <path d="M2.3 4.1v5.6h5.6" />
+                  </>
+                ) : (
+                  <rect x="2.4" y="2.4" width="7.2" height="7.2" rx="0.7" />
+                )}
               </svg>
             </button>
             <button

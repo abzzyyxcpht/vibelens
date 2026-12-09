@@ -17,6 +17,7 @@ import { HealthOverlay } from './components/HealthOverlay';
 import { InspectorDrawer } from './components/InspectorDrawer';
 import { PassportOverlay } from './components/PassportOverlay';
 import { RulesDrawer } from './components/RulesDrawer';
+import { SettingsOverlay } from './components/SettingsOverlay';
 import { SourceLensOverlay } from './components/SourceLensOverlay';
 import { StatusBar } from './components/StatusBar';
 import { LaunchView } from './components/workspace/LaunchView';
@@ -319,6 +320,7 @@ export default function App() {
       {overlay === 'guide' && <GuideOverlay />}
       {overlay === 'palette' && <CommandPalette onClose={() => setOverlay('none')} />}
       {overlay === 'source' && <SourceLensOverlay />}
+      {overlay === 'settings' && <SettingsOverlay />}
       {dragging && (
         <div className="drop-overlay">
           <div className="msg">

@@ -23,6 +23,13 @@ function verdict(readiness: number | null): string {
   return '不建议上线';
 }
 
+function verdictTone(readiness: number | null): string {
+  if (readiness === null) return 'waiting';
+  if (readiness >= 90) return 'ok';
+  if (readiness >= 75) return 'warn';
+  return 'danger';
+}
+
 export function OverviewView() {
   const source = useAppStore((state) => state.source);
   const files = useAppStore((state) => state.files);
@@ -54,16 +61,21 @@ export function OverviewView() {
 
   return (
     <div className="overview">
-      <header className="overview-head">
-        <div>
-          <span className="view-kicker">PROJECT COCKPIT</span>
+      <header className="page-head">
+        <div className="page-head-copy">
+          <span className="view-kicker">PROJECT COCKPIT / 01</span>
           <h1>{source?.label ?? '未命名项目'}</h1>
-          <p>
-            {formatNumber(files.length)} 文件 · {formatNumber(graph.edges.length)} 依赖边 ·{' '}
-            {graph.cycleComponentCount} 组循环 · 最近分析 {formatTime(healthSnapshot?.capturedAt)}
+          <p className="page-meta">
+            <span className="mono">{formatNumber(files.length)}</span> 文件
+            <i aria-hidden="true" />
+            <span className="mono">{formatNumber(graph.edges.length)}</span> 依赖边
+            <i aria-hidden="true" />
+            <span className="mono">{graph.cycleComponentCount}</span> 组循环
+            <i aria-hidden="true" />
+            最近分析 {formatTime(healthSnapshot?.capturedAt)}
           </p>
         </div>
-        <div className="view-actions">
+        <div className="page-actions">
           <button className="btn" type="button" onClick={() => setView('architecture')}>
             打开架构
           </button>
@@ -72,86 +84,80 @@ export function OverviewView() {
           </button>
           <button className="btn primary" type="button" onClick={() => setView('repair')}>
             修复工作室
+            <span className="btn-arrow" aria-hidden="true">
+              →
+            </span>
           </button>
         </div>
       </header>
 
-      <div className="overview-grid">
-        <section className="cockpit-card readiness-card">
-          <div className="card-head">
-            <span className="view-kicker">READINESS</span>
-            <span className="cockpit-verdict">{verdict(readiness)}</span>
-          </div>
-          <div className="readiness-value">
+      <section className="readiness-band">
+        <div className={`readiness-dial ${verdictTone(readiness)}`}>
+          <span className="view-kicker">READINESS</span>
+          <div className="dial-number">
             {readiness === null ? '—' : readiness}
-            <span>/100</span>
+            <small>/100</small>
           </div>
-          <div className="dimension-list">
-            {HEALTH_DIMENSION_ORDER.map((dimension) => {
-              const value = healthSnapshot?.dimensions[dimension] ?? 0;
-              return (
-                <div className="dimension-row" key={dimension}>
-                  <span>{HEALTH_DIMENSION_LABEL[dimension]}</span>
-                  <div className="dimension-track">
-                    <i style={{ width: `${value}%` }} />
-                  </div>
-                  <b className="mono">{healthSnapshot ? value : '—'}</b>
+          <span className="dial-verdict">{verdict(readiness)}</span>
+          <span className="dial-meta mono">快照 {formatTime(healthSnapshot?.capturedAt)}</span>
+        </div>
+
+        <div className="dimension-stack">
+          {HEALTH_DIMENSION_ORDER.map((dimension) => {
+            const value = healthSnapshot?.dimensions[dimension] ?? 0;
+            return (
+              <div className="dimension-row" key={dimension}>
+                <span className="dimension-name">{HEALTH_DIMENSION_LABEL[dimension]}</span>
+                <div className="dimension-track" aria-hidden="true">
+                  <i style={{ width: `${healthSnapshot ? value : 0}%` }} />
                 </div>
-              );
-            })}
-          </div>
-        </section>
+                <b className="mono">{healthSnapshot ? value : '—'}</b>
+              </div>
+            );
+          })}
+        </div>
 
-        <section className="cockpit-card counts-card">
-          <div className="card-head">
-            <span className="view-kicker">RISK SNAPSHOT</span>
-            <button className="text-btn" type="button" onClick={() => setView('risks')}>
-              全部风险
-            </button>
-          </div>
-          <div className="count-grid">
-            <div>
-              <span>阻断</span>
-              <strong className="mono danger">{blockers}</strong>
-            </div>
-            <div>
-              <span>警示</span>
-              <strong className="mono warn">{warnings}</strong>
-            </div>
-            <div>
-              <span>循环</span>
-              <strong className="mono">{graph.cycleComponentCount}</strong>
-            </div>
-            <div>
-              <span>风险包</span>
-              <strong className="mono">{riskyPackages.length}</strong>
-            </div>
-          </div>
-          <div className="supply-line">
-            <span>供应链</span>
-            <b>{supplyLabel}</b>
-            <span>{supplyStats ? `${supplyStats.cached} 缓存 / ${supplyStats.network} 网络` : '—'}</span>
-          </div>
-        </section>
+        <div className="risk-matrix">
+          <button className="risk-cell blocker" type="button" onClick={() => setView('risks')}>
+            <span>阻断 / BLOCKERS</span>
+            <strong className="mono">{blockers}</strong>
+          </button>
+          <button className="risk-cell warn" type="button" onClick={() => setView('risks')}>
+            <span>警示 / WARNINGS</span>
+            <strong className="mono">{warnings}</strong>
+          </button>
+          <button className="risk-cell" type="button" onClick={() => setView('architecture')}>
+            <span>循环 / CYCLES</span>
+            <strong className="mono">{graph.cycleComponentCount}</strong>
+          </button>
+          <button className="risk-cell" type="button" onClick={() => setView('risks')}>
+            <span>风险包 / PACKAGES</span>
+            <strong className="mono">{riskyPackages.length}</strong>
+          </button>
+        </div>
+      </section>
 
-        <section className="cockpit-card focus-card">
-          <div className="card-head">
-            <span className="view-kicker">FOCUS</span>
-            <span className="card-meta">{focusFindings.length} 条优先处理</span>
-          </div>
+      <div className="overview-lower">
+        <section className="focus-panel">
+          <header className="section-line">
+            <span className="view-kicker">FOCUS QUEUE / 优先处理</span>
+            <span className="card-meta">{focusFindings.length} 条 · 点击定位</span>
+          </header>
           {focusFindings.length === 0 ? (
             <p className="empty-line">当前没有阻断或警示缺陷。</p>
           ) : (
             <ul className="focus-list">
-              {focusFindings.map((finding) => (
+              {focusFindings.map((finding, index) => (
                 <li key={finding.id}>
                   <button
                     type="button"
+                    className="focus-row"
                     onClick={() => {
                       focusFinding(finding.id, { keepTab: true });
                       setView('risks');
                     }}
                   >
+                    <span className="focus-index mono">{String(index + 1).padStart(2, '0')}</span>
                     <i className={`focus-dot ${finding.severity}`} aria-hidden="true" />
                     <span className="focus-main">
                       <b>{finding.title}</b>
@@ -160,104 +166,127 @@ export function OverviewView() {
                       </em>
                     </span>
                     <span className="focus-rule mono">{finding.ruleId}</span>
+                    <span className="focus-arrow" aria-hidden="true">
+                      →
+                    </span>
                   </button>
                 </li>
               ))}
             </ul>
           )}
+          <footer className="focus-foot">
+            <span className="mono">供应链 · {supplyLabel}</span>
+            <span className="mono">
+              {supplyStats ? `${supplyStats.cached} 缓存 / ${supplyStats.network} 网络` : '等待核验'}
+            </span>
+          </footer>
         </section>
 
-        <section className="cockpit-card architecture-card">
-          <div className="card-head">
-            <span className="view-kicker">ARCHITECTURE</span>
-            <button className="text-btn" type="button" onClick={() => setView('architecture')}>
-              打开架构
-            </button>
-          </div>
-          <div className="layer-grid">
-            {LAYER_ORDER.map((layer) => (
-              <div key={layer}>
-                <span>{LAYER_LABEL[layer]}</span>
-                <strong className="mono">{graph.layerStats[layer].files}</strong>
-                <em className="mono">{graph.layerStats[layer].edges} 边</em>
-              </div>
-            ))}
-          </div>
-          <div className="metric-line">
-            <span>未解析导入</span>
-            <b className="mono">{graph.unresolved.length}</b>
-            <span>环内文件</span>
-            <b className="mono">{graph.cycleFileCount}</b>
-          </div>
-        </section>
-
-        <section className="cockpit-card changes-card">
-          <div className="card-head">
-            <span className="view-kicker">CHANGES</span>
-            <button className="text-btn" type="button" onClick={() => setView('timeline')}>
-              时间机器
-            </button>
-          </div>
-          {healthDiff ? (
-            <div className="diff-grid">
-              <div>
-                <span>就绪分</span>
-                <strong className={`mono ${healthDiff.readinessDelta >= 0 ? 'ok' : 'danger'}`}>
-                  {healthDiff.readinessDelta >= 0 ? '+' : ''}
-                  {healthDiff.readinessDelta}
-                </strong>
-              </div>
-              <div>
-                <span>清除阻断</span>
-                <strong className="mono ok">{healthDiff.clearedBlockers}</strong>
-              </div>
-              <div>
-                <span>新增阻断</span>
-                <strong className="mono danger">{healthDiff.newBlockers}</strong>
-              </div>
-              <div>
-                <span>移除风险包</span>
-                <strong className="mono">{healthDiff.removedPackages.length}</strong>
-              </div>
+        <aside className="overview-side">
+          <section className="side-panel arch-panel">
+            <header className="section-line">
+              <span className="view-kicker">ARCHITECTURE</span>
+              <button className="text-btn" type="button" onClick={() => setView('architecture')}>
+                打开架构
+              </button>
+            </header>
+            <div className="arch-rows">
+              {LAYER_ORDER.map((layer) => {
+                const stats = graph.layerStats[layer];
+                const max = Math.max(1, ...LAYER_ORDER.map((item) => graph.layerStats[item].files));
+                return (
+                  <button
+                    key={layer}
+                    className={`arch-row layer-${layer}`}
+                    type="button"
+                    onClick={() => setView('architecture')}
+                  >
+                    <span className="arch-name">{LAYER_LABEL[layer]}</span>
+                    <span className="arch-bar" aria-hidden="true">
+                      <i style={{ width: `${Math.round((stats.files / max) * 100)}%` }} />
+                    </span>
+                    <b className="mono">{stats.files}</b>
+                    <em className="mono">{stats.edges} 边</em>
+                  </button>
+                );
+              })}
             </div>
-          ) : (
-            <p className="empty-line">尚未建立历史基线。完成两次真实扫描后，这里会显示变化。</p>
-          )}
-        </section>
+            <div className="side-meta">
+              <span>
+                未解析导入 <b className="mono">{graph.unresolved.length}</b>
+              </span>
+              <span>
+                环内文件 <b className="mono">{graph.cycleFileCount}</b>
+              </span>
+            </div>
+          </section>
 
-        <section className="cockpit-card launch-card">
-          <div className="card-head">
-            <span className="view-kicker">LAUNCH</span>
-            <button className="text-btn" type="button" onClick={() => setView('launch')}>
-              发射台
-            </button>
+          <div className="side-pair">
+            <section className="side-panel change-panel">
+              <header className="section-line">
+                <span className="view-kicker">CHANGES</span>
+                <button className="text-btn" type="button" onClick={() => setView('timeline')}>
+                  时间机器
+                </button>
+              </header>
+              {healthDiff ? (
+                <div className="side-stats">
+                  <div>
+                    <span>就绪分</span>
+                    <strong className={`mono ${healthDiff.readinessDelta >= 0 ? 'ok' : 'danger'}`}>
+                      {healthDiff.readinessDelta >= 0 ? '+' : ''}
+                      {healthDiff.readinessDelta}
+                    </strong>
+                  </div>
+                  <div>
+                    <span>清除阻断</span>
+                    <strong className="mono ok">{healthDiff.clearedBlockers}</strong>
+                  </div>
+                  <div>
+                    <span>新增阻断</span>
+                    <strong className="mono danger">{healthDiff.newBlockers}</strong>
+                  </div>
+                </div>
+              ) : (
+                <p className="empty-line">尚未建立历史基线。完成两次真实扫描后显示变化。</p>
+              )}
+            </section>
+
+            <section className="side-panel launch-panel">
+              <header className="section-line">
+                <span className="view-kicker">LAUNCH</span>
+                <button className="text-btn" type="button" onClick={() => setView('launch')}>
+                  发射台
+                </button>
+              </header>
+              <p className="launch-copy">
+                {readiness === null
+                  ? '健康快照生成后给出上线建议。'
+                  : readiness >= 90
+                    ? '当前就绪分达到上线阈值，仍建议执行一次发射台检查。'
+                    : '当前存在未清风险，建议先生成修复契约再执行发射台检查。'}
+              </p>
+              <div className="launch-meta">
+                <span>阻断</span>
+                <b className="mono">{blockers}</b>
+                <span>循环</span>
+                <b className="mono">{graph.cycleComponentCount}</b>
+                <span>供应链</span>
+                <b>{supplyLabel}</b>
+              </div>
+            </section>
           </div>
-          <p className="launch-copy">
-            {readiness === null
-              ? '健康快照生成后给出上线建议。'
-              : readiness >= 90
-                ? '当前就绪分达到上线阈值，仍建议执行一次发射台检查。'
-                : '当前存在未清风险，建议先生成修复契约再执行发射台检查。'}
-          </p>
-          <div className="launch-meta">
-            <span>阻断</span>
-            <b className="mono">{blockers}</b>
-            <span>循环</span>
-            <b className="mono">{graph.cycleComponentCount}</b>
-            <span>供应链</span>
-            <b>{supplyLabel}</b>
-          </div>
-        </section>
+        </aside>
       </div>
 
       {desktop && (
-        <section className="cockpit-card watch-strip">
-          <div>
+        <section className="sentinel-strip">
+          <div className="sentinel-main">
             <span className="view-kicker">LIVE SENTINEL</span>
             <h2>{desktop.watching ? '正在监听本地项目' : '监听已暂停'}</h2>
             <p className="mono">{desktop.root}</p>
           </div>
-          <div className="watch-meta">
+          <div className="sentinel-meta">
             <span>最近事件 {formatTime(desktop.lastEventAt)}</span>
             <span>{desktop.lastChanges.slice(0, 3).join(' · ') || '等待文件变化'}</span>
           </div>
