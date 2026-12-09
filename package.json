@@ -3,14 +3,50 @@
   "private": true,
   "version": "0.1.0",
   "type": "module",
+  "main": "electron/main.cjs",
+  "author": "VibeLens",
   "description": "码镜 VibeLens — 端侧代码架构透视、缺陷锚定与 TRAE 修复契约编译工作台",
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
+    "desktop": "npm run build && electron .",
+    "desktop:pack": "npm run build && electron-builder --win portable",
+    "desktop:installer": "npm run build && electron-builder --win nsis",
+    "desktop:dist": "npm run build && electron-builder --win portable nsis",
     "audit:samples": "esbuild scripts/audit-samples.ts --bundle --platform=node --format=esm --outfile=node_modules/.cache/audit-samples.mjs --log-level=warning && node node_modules/.cache/audit-samples.mjs",
     "audit:self": "esbuild scripts/audit-self.ts --bundle --platform=node --format=esm --outfile=node_modules/.cache/audit-self.mjs --log-level=warning && node node_modules/.cache/audit-self.mjs",
     "test": "vitest run"
+  },
+  "build": {
+    "appId": "com.vibelens.desktop",
+    "productName": "码镜 VibeLens",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "dist/**/*",
+      "electron/**/*",
+      "package.json",
+      "!node_modules/**/*"
+    ],
+    "asar": true,
+    "win": {
+      "target": [
+        "portable",
+        "nsis"
+      ],
+      "icon": "public/icons/icon-512.png"
+    },
+    "portable": {
+      "artifactName": "VibeLens-${version}-portable.exe"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "artifactName": "VibeLens-${version}-setup.exe"
+    }
   },
   "dependencies": {
     "@babel/parser": "^7.28.4",
@@ -24,6 +60,8 @@
     "@types/react": "^19.1.13",
     "@types/react-dom": "^19.1.9",
     "@vitejs/plugin-react": "^5.0.2",
+    "electron": "^45.6.1",
+    "electron-builder": "^26.18.0",
     "esbuild": "^0.28.2",
     "typescript": "^5.9.2",
     "vite": "^7.1.5",

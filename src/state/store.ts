@@ -2,8 +2,9 @@ import { create } from 'zustand';
 import { runAudit } from '../core/audit/engine';
 import { presetLabel, resolvePresetRuleIds } from '../core/audit/presets';
 import { ensureRulesRegistered } from '../core/audit/rules';
+import { getDesktop } from '../core/desktop/client';
 import { computeHealthSnapshot } from '../core/health/metrics';
-import { diffSnapshots, readHealthSnapshot, writeHealthSnapshot } from '../core/health/snapshot';
+import { appendHealthHistory, diffSnapshots, readHealthSnapshot, writeHealthSnapshot } from '../core/health/snapshot';
 import {
   checkDeepAuditAvailability,
   requestDeepAudit,
@@ -49,7 +50,9 @@ import { getSample } from '../samples/manifest';
 
 export type Phase = 'idle' | 'ingesting' | 'parsing' | 'ready' | 'error';
 export type DrawerTab = 'defects' | 'blast' | 'contract';
-export type OverlayId = 'none' | 'rules' | 'passport' | 'health' | 'guide';
+export type WorkspaceView = 'overview' | 'architecture' | 'risks' | 'repair' | 'timeline' | 'launch';
+export type ThemeId = 'gallery' | 'darkroom';
+export type OverlayId = 'none' | 'rules' | 'passport' | 'health' | 'guide' | 'palette' | 'source';
 export type SupplyStatus = 'idle' | 'loading' | 'ready' | 'offline';
 export type SemanticStatus = 'idle' | 'running' | 'done' | 'error';
 export type SemanticAvailability = 'unknown' | 'checking' | 'available' | 'unavailable';
@@ -70,6 +73,15 @@ export interface ContractView {
   artifacts: CompiledArtifact[];
   summary: { findings: number; targets: number; frozen: number; score: number };
   generatedAt: string;
+}
+
+export interface DesktopState {
+  root: string;
+  name: string;
+  watching: boolean;
+  lastEventAt: string | null;
+  lastChanges: string[];
+  error: string | null;
 }
 
 interface IngestOptions {
@@ -124,6 +136,11 @@ export interface AppState {
   healthBaselineReady: boolean;
   healthDismissed: boolean;
   overlay: OverlayId;
+  desktop: DesktopState | null;
+  view: WorkspaceView;
+  theme: ThemeId;
+  setView(view: WorkspaceView): void;
+  setTheme(theme: ThemeId): void;
 
   loadSample(id: string, options?: IngestOptions): Promise<void>;
   ingestFolder(fileList: FileList | File[]): Promise<void>;
@@ -131,13 +148,18 @@ export interface AppState {
   ingestGithubRepo(input: string): Promise<void>;
   ingestDrop(dataTransfer: DataTransfer): Promise<void>;
   ingestRaw(descriptor: SourceDescriptor, rawFiles: RawFile[], stripRoot: boolean, options?: IngestOptions): Promise<void>;
+  ingestDesktopProject(project: VibelensProject): Promise<void>;
+  bindDesktopProject(): Promise<void>;
+  refreshDesktopProject(): Promise<void>;
+  setWatching(enabled: boolean): Promise<void>;
+  applyDesktopChanges(paths: string[]): Promise<void>;
   scanSupply(): Promise<void>;
   checkSemanticAvailability(): Promise<void>;
   runSemanticAudit(): Promise<void>;
   reset(): void;
-  selectFinding(id: string, options?: { keepTab?: boolean }): void;
-  selectNode(path: string): void;
-  selectPackage(name: string): void;
+  focusFinding(id: string, options?: { keepTab?: boolean }): void;
+  focusNode(path: string): void;
+  focusPackage(name: string): void;
   setTab(tab: DrawerTab): void;
   setSeverityFilter(value: Severity | 'all'): void;
   setCategoryFilter(value: FindingCategory | 'all'): void;
@@ -159,6 +181,14 @@ const EMPTY_LAYER_STATS: Record<LayerId, { files: number; loc: number; edges: nu
   data: { files: 0, loc: 0, edges: 0 },
   external: { files: 0, loc: 0, edges: 0 },
 };
+
+function initialTheme(): ThemeId {
+  try {
+    return localStorage.getItem('vibelens.theme') === 'darkroom' ? 'darkroom' : 'gallery';
+  } catch {
+    return 'gallery';
+  }
+}
 
 const EMPTY_GRAPH: ArchitectureGraph = {
   nodes: [],
@@ -218,6 +248,9 @@ const INITIAL = {
   healthBaselineReady: false,
   healthDismissed: false,
   overlay: 'none' as OverlayId,
+  desktop: null as DesktopState | null,
+  view: 'overview' as WorkspaceView,
+  theme: initialTheme(),
 };
 
 const SEVERITY_RANK: Record<Severity, number> = { blocker: 0, warning: 1, missing: 2 };
@@ -325,6 +358,7 @@ export const useAppStore = create<AppState>()((set, get) => ({
         selectedFindingId: selectedFinding?.id ?? null,
         blast,
         tab: options.tab ?? 'defects',
+        view: 'overview',
       });
 
       void get().scanSupply();
@@ -334,6 +368,196 @@ export const useAppStore = create<AppState>()((set, get) => ({
         phase: get().files.length > 0 ? 'ready' : 'error',
         progress: null,
         error: errorMessage(error),
+      });
+    }
+  },
+
+  async ingestDesktopProject(project) {
+    await get().ingestRaw(
+      { kind: 'folder', label: `本地项目 · ${project.name}`, detail: '桌面伴生 · 实时监听' },
+      project.files,
+      false,
+      {
+        notes: [
+          `桌面项目：${project.root}`,
+          ...(project.truncated ? ['已达到 400 文件上限，仅分析前 400 个文件'] : []),
+        ],
+      },
+    );
+    if (get().files.length === 0) return;
+    const source = get().source;
+    set({
+      source: source ? { ...source, detail: '桌面伴生 · 实时监听' } : source,
+      desktop: {
+        root: project.root,
+        name: project.name,
+        watching: true,
+        lastEventAt: null,
+        lastChanges: [],
+        error: null,
+      },
+    });
+  },
+
+  async bindDesktopProject() {
+    const bridge = getDesktop();
+    if (!bridge) {
+      set({ error: '绑定本地项目需要桌面版：请运行 npm run desktop 或安装 Windows 应用' });
+      return;
+    }
+    try {
+      const project = await bridge.pickProject();
+      if (!project) return;
+      await get().ingestDesktopProject(project);
+    } catch (error) {
+      set({ error: errorMessage(error) });
+    }
+  },
+
+  async refreshDesktopProject() {
+    const bridge = getDesktop();
+    const state = get();
+    if (!bridge) {
+      set({ error: '桌面伴生能力不可用' });
+      return;
+    }
+    if (!state.desktop) {
+      set({ error: '请先绑定本地项目' });
+      return;
+    }
+    try {
+      const project = await bridge.readProject();
+      if (!project) return;
+      const desktop = {
+        ...state.desktop,
+        lastEventAt: new Date().toISOString(),
+        lastChanges: [],
+        error: null,
+      };
+      await get().ingestRaw(
+        { kind: 'folder', label: `本地项目 · ${project.name}`, detail: '桌面伴生 · 实时监听' },
+        project.files,
+        false,
+        {
+          notes: [
+            `完整复检：读取 ${project.files.length} 个文件${project.truncated ? '（达到上限）' : ''}`,
+          ],
+        },
+      );
+      const source = get().source;
+      set({
+        desktop,
+        source: source ? { ...source, detail: '桌面伴生 · 实时监听' } : source,
+      });
+    } catch (error) {
+      set({ error: errorMessage(error) });
+    }
+  },
+
+  async setWatching(enabled) {
+    const bridge = getDesktop();
+    const state = get();
+    if (!bridge || !state.desktop) return;
+    try {
+      const result = await bridge.setWatching(enabled);
+      set({ desktop: { ...state.desktop, watching: result.watching } });
+    } catch (error) {
+      set({ desktop: { ...state.desktop, error: errorMessage(error) } });
+    }
+  },
+
+  async applyDesktopChanges(paths) {
+    const bridge = getDesktop();
+    const state = get();
+    if (!bridge || !state.desktop || paths.length === 0) return;
+    try {
+      const delta = await bridge.readChanges(paths);
+      if (delta.full) {
+        await get().refreshDesktopProject();
+        return;
+      }
+      const normalized = normalizeFileSet(delta.files, { stripRoot: false });
+      const changed = normalized.files;
+      const removed = new Set(delta.removed);
+      if (changed.length === 0 && removed.size === 0) {
+        set({
+          desktop: {
+            ...state.desktop,
+            lastEventAt: new Date().toISOString(),
+            lastChanges: [...paths],
+          },
+        });
+        return;
+      }
+      const changedPaths = new Set(changed.map((file) => file.path));
+      const nextFiles = [
+        ...state.files.filter((file) => !removed.has(file.path) && !changedPaths.has(file.path)),
+        ...changed,
+      ].sort((a, b) => a.path.localeCompare(b.path));
+      if (nextFiles.length === 0) {
+        set({
+          desktop: {
+            ...state.desktop,
+            lastEventAt: new Date().toISOString(),
+            lastChanges: [...paths],
+          },
+          diagnostics: [...state.diagnostics, '监听：项目文件已全部移除'],
+        });
+        return;
+      }
+      const parsedChanged =
+        changed.length > 0
+          ? await parseFilesInWorker(changed)
+          : { files: [], errors: [], parseMs: 0 };
+      const parsedMap = new Map(
+        state.parsed
+          .filter((file) => !removed.has(file.path) && !changedPaths.has(file.path))
+          .map((file) => [file.path, file] as const),
+      );
+      for (const file of parsedChanged.files) parsedMap.set(file.path, file);
+      const nextParsed = [...parsedMap.values()].sort((a, b) => a.path.localeCompare(b.path));
+      const dependencies = collectDependencies(nextFiles);
+      const { graph } = buildArchitectureGraph(nextFiles, nextParsed, dependencies);
+      ensureRulesRegistered();
+      const ruleIds = resolvePresetRuleIds(state.rulePreset, ruleRegistry.list());
+      const audit = runAudit(nextFiles, nextParsed, { ruleIds });
+      const findings = sortFindings([...audit.findings, ...state.supplyFindings, ...state.semanticFindings]);
+      const selectedFinding = findings.find((finding) => finding.id === state.selectedFindingId) ?? null;
+      const selectedPath =
+        state.selectedPath && nextFiles.some((file) => file.path === state.selectedPath)
+          ? state.selectedPath
+          : null;
+      const blast = selectedPath ? computeBlastRadius(graph, nextFiles, selectedPath, selectedFinding) : null;
+      const changeSummary = `${changed.length} 个文件更新${removed.size > 0 ? ` · ${removed.size} 个移除` : ''}`;
+      set({
+        files: nextFiles,
+        parsed: nextParsed,
+        graph,
+        dependencies,
+        findings,
+        staticFindings: audit.findings,
+        auditStats: audit.stats,
+        selectedPath,
+        selectedFindingId: selectedFinding?.id ?? null,
+        blast,
+        contractStale: state.contract !== null,
+        diagnostics: [
+          ...state.diagnostics.filter((item) => !item.startsWith('监听：')),
+          `监听：${changeSummary}`,
+        ],
+        desktop: {
+          ...state.desktop,
+          lastEventAt: new Date().toISOString(),
+          lastChanges: [...new Set([...changedPaths, ...removed])].sort(),
+          error: null,
+        },
+      });
+      void get().scanSupply();
+      void get().captureHealth({ compare: true });
+    } catch (error) {
+      set({
+        desktop: state.desktop ? { ...state.desktop, error: errorMessage(error) } : null,
+        error: `监听增量分析失败：${errorMessage(error)}`,
       });
     }
   },
@@ -584,6 +808,7 @@ export const useAppStore = create<AppState>()((set, get) => ({
         ? state.healthBaseline
         : await readHealthSnapshot(snapshot.key);
     await writeHealthSnapshot(snapshot);
+    await appendHealthHistory(snapshot);
     if (get().files.length === 0 || get().source?.label !== snapshot.label) return;
     set({
       healthSnapshot: snapshot,
@@ -631,11 +856,25 @@ export const useAppStore = create<AppState>()((set, get) => ({
     set({ overlay });
   },
 
+  setView(view) {
+    set({ view });
+  },
+
+  setTheme(theme) {
+    try {
+      localStorage.setItem('vibelens.theme', theme);
+    } catch {
+      /* 隐私模式下只保留当前会话 */
+    }
+    if (typeof document !== 'undefined') document.documentElement.dataset.theme = theme;
+    set({ theme });
+  },
+
   reset() {
     set({ ...INITIAL });
   },
 
-  selectFinding(id, options = {}) {
+  focusFinding(id, options = {}) {
     const state = get();
     const finding = state.findings.find((item) => item.id === id);
     if (!finding) return;
@@ -649,7 +888,7 @@ export const useAppStore = create<AppState>()((set, get) => ({
     });
   },
 
-  selectNode(path) {
+  focusNode(path) {
     const state = get();
     if (!state.graph.nodes.some((node) => node.kind === 'file' && node.path === path)) return;
     const finding = state.findings.find((item) => item.file === path) ?? null;
@@ -663,7 +902,7 @@ export const useAppStore = create<AppState>()((set, get) => ({
     });
   },
 
-  selectPackage(name) {
+  focusPackage(name) {
     const state = get();
     const packageNode = state.graph.nodes.find((node) => node.kind === 'package' && node.path === name);
     if (!packageNode) return;
@@ -769,6 +1008,7 @@ export const useAppStore = create<AppState>()((set, get) => ({
         },
         contractStale: false,
         tab: 'contract',
+        view: 'repair',
         error: null,
       });
     } catch (error) {

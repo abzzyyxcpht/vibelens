@@ -84,8 +84,9 @@ export function GraphView() {
   const blast = useAppStore((state) => state.blast);
   const supplyEvidence = useAppStore((state) => state.supplyEvidence);
   const semanticRoles = useAppStore((state) => state.semanticRoles);
-  const selectNode = useAppStore((state) => state.selectNode);
-  const selectPackage = useAppStore((state) => state.selectPackage);
+  const focusNode = useAppStore((state) => state.focusNode);
+  const focusPackage = useAppStore((state) => state.focusPackage);
+  const setOverlay = useAppStore((state) => state.setOverlay);
   const dismissError = useAppStore((state) => state.dismissError);
   const dismissDiagnostics = useAppStore((state) => state.dismissDiagnostics);
   const source = useAppStore((state) => state.source);
@@ -558,12 +559,12 @@ export function GraphView() {
                       ? `${node.path}，${LAYER_LABEL[node.layer]}${semanticRole ? `，${semanticRole}` : ''}`
                       : `${node.path} 外部包${packageEvidence ? `，${packageEvidence.reasons.join('；')}` : ''}`
                   }
-                  onClick={() => (isFile ? selectNode(node.path) : selectPackage(node.path))}
+                  onClick={() => (isFile ? focusNode(node.path) : focusPackage(node.path))}
                   onKeyDown={(event) => {
                     if (event.key === 'Enter' || event.key === ' ') {
                       event.preventDefault();
-                      if (isFile) selectNode(node.path);
-                      else selectPackage(node.path);
+                      if (isFile) focusNode(node.path);
+                      else focusPackage(node.path);
                     }
                   }}
                 >
@@ -642,6 +643,9 @@ export function GraphView() {
               </span>
             )}
             {blast && <span className="mono">IMPACT {blast.score}</span>}
+            <button className="btn tiny foot-source" type="button" onClick={() => setOverlay('source')}>
+              源码
+            </button>
           </>
         ) : blast?.targetKind === 'package' && blast.packageName ? (
           <>

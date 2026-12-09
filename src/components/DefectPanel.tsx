@@ -43,7 +43,7 @@ export function DefectPanel() {
   const categoryFilter = useAppStore((state) => state.categoryFilter);
   const setSeverityFilter = useAppStore((state) => state.setSeverityFilter);
   const setCategoryFilter = useAppStore((state) => state.setCategoryFilter);
-  const selectFinding = useAppStore((state) => state.selectFinding);
+  const focusFinding = useAppStore((state) => state.focusFinding);
   const toggleChecked = useAppStore((state) => state.toggleChecked);
   const setChecked = useAppStore((state) => state.setChecked);
   const clearChecked = useAppStore((state) => state.clearChecked);
@@ -140,11 +140,11 @@ export function DefectPanel() {
         className={`defect-row ${selected ? 'selected' : ''}`}
         role="button"
         tabIndex={0}
-        onClick={() => selectFinding(finding.id, { keepTab: true })}
+        onClick={() => focusFinding(finding.id, { keepTab: true })}
         onKeyDown={(event) => {
           if (event.key === 'Enter' || event.key === ' ') {
             event.preventDefault();
-            selectFinding(finding.id, { keepTab: true });
+            focusFinding(finding.id, { keepTab: true });
           }
         }}
       >
@@ -186,6 +186,11 @@ export function DefectPanel() {
                 <span>修复建议</span>
                 {finding.suggestion}
               </p>
+              <div className="defect-actions">
+                <button className="btn tiny" type="button" onClick={() => setOverlay('source')}>
+                  源码显微镜
+                </button>
+              </div>
             </div>
           )}
         </div>

@@ -13,7 +13,7 @@ export function BlastRadiusPanel() {
   const parsed = useAppStore((state) => state.parsed);
   const supplyEvidence = useAppStore((state) => state.supplyEvidence);
   const semanticRoles = useAppStore((state) => state.semanticRoles);
-  const selectNode = useAppStore((state) => state.selectNode);
+  const focusNode = useAppStore((state) => state.focusNode);
   const setChecked = useAppStore((state) => state.setChecked);
   const setTab = useAppStore((state) => state.setTab);
 
@@ -197,7 +197,7 @@ export function BlastRadiusPanel() {
             <div className="file-list">
               {blast.directImporters.length === 0 && <div className="blank-note">没有源码文件直接 import 该包。</div>}
               {blast.directImporters.map((path) => (
-                <button key={path} className="file-item" type="button" onClick={() => selectNode(path)}>
+                <button key={path} className="file-item" type="button" onClick={() => focusNode(path)}>
                   <div className="path">{path}</div>
                   <div className="reason">点击查看该文件的代码冲击波</div>
                 </button>
@@ -216,7 +216,7 @@ export function BlastRadiusPanel() {
               key={target.path}
               className="file-item"
               type="button"
-              onClick={() => selectNode(target.path)}
+              onClick={() => focusNode(target.path)}
               title="点击将靶点切换为该文件"
             >
               <div className="path">{target.path}</div>

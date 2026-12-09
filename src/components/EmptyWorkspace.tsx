@@ -10,6 +10,8 @@ export function EmptyWorkspace() {
   const ingestZip = useAppStore((state) => state.ingestZip);
   const loadSample = useAppStore((state) => state.loadSample);
   const setOverlay = useAppStore((state) => state.setOverlay);
+  const bindDesktopProject = useAppStore((state) => state.bindDesktopProject);
+  const desktopAvailable = typeof window !== 'undefined' && Boolean(window.vibelens?.isDesktop);
   const folderRef = useRef<HTMLInputElement>(null);
   const zipRef = useRef<HTMLInputElement>(null);
 
@@ -52,9 +54,15 @@ export function EmptyWorkspace() {
                   →
                 </span>
               </button>
-              <button className="btn" type="button" onClick={() => folderRef.current?.click()}>
-                导入文件夹
-              </button>
+              {desktopAvailable ? (
+                <button className="btn" type="button" onClick={() => void bindDesktopProject()}>
+                  绑定本地项目
+                </button>
+              ) : (
+                <button className="btn" type="button" onClick={() => folderRef.current?.click()}>
+                  导入文件夹
+                </button>
+              )}
               <button className="btn" type="button" onClick={() => zipRef.current?.click()}>
                 ZIP
               </button>
@@ -76,6 +84,12 @@ export function EmptyWorkspace() {
                 <i className="trust-dot" />
                 不上传源码
               </span>
+              {desktopAvailable && (
+                <span>
+                  <i className="trust-dot ok" />
+                  桌面实时监听
+                </span>
+              )}
             </div>
           </div>
 

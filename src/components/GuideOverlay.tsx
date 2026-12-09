@@ -12,6 +12,7 @@ export function GuideOverlay() {
   const [busy, setBusy] = useState(false);
 
   const setOverlay = useAppStore((state) => state.setOverlay);
+  const setView = useAppStore((state) => state.setView);
   const loadSample = useAppStore((state) => state.loadSample);
   const phase = useAppStore((state) => state.phase);
   const files = useAppStore((state) => state.files);
@@ -21,7 +22,7 @@ export function GuideOverlay() {
   const contract = useAppStore((state) => state.contract);
   const checkedIds = useAppStore((state) => state.checkedIds);
   const healthSnapshot = useAppStore((state) => state.healthSnapshot);
-  const selectFinding = useAppStore((state) => state.selectFinding);
+  const focusFinding = useAppStore((state) => state.focusFinding);
   const setChecked = useAppStore((state) => state.setChecked);
   const setTab = useAppStore((state) => state.setTab);
   const compileContract = useAppStore((state) => state.compileContract);
@@ -84,7 +85,8 @@ export function GuideOverlay() {
       enabled: target !== null,
       run: () => {
         if (!target) return;
-        selectFinding(target.id);
+        setView('architecture');
+        focusFinding(target.id);
         setStep(2);
       },
     },

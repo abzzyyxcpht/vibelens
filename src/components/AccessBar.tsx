@@ -29,10 +29,18 @@ export function AccessBar() {
   const ingestGithubRepo = useAppStore((state) => state.ingestGithubRepo);
   const loadSample = useAppStore((state) => state.loadSample);
   const reset = useAppStore((state) => state.reset);
+  const bindDesktopProject = useAppStore((state) => state.bindDesktopProject);
+  const setWatching = useAppStore((state) => state.setWatching);
+  const refreshDesktopProject = useAppStore((state) => state.refreshDesktopProject);
+  const desktop = useAppStore((state) => state.desktop);
+  const desktopAvailable = typeof window !== 'undefined' && Boolean(window.vibelens?.isDesktop);
   const runSemanticAudit = useAppStore((state) => state.runSemanticAudit);
   const compileContract = useAppStore((state) => state.compileContract);
   const setTab = useAppStore((state) => state.setTab);
+  const setView = useAppStore((state) => state.setView);
   const setOverlay = useAppStore((state) => state.setOverlay);
+  const theme = useAppStore((state) => state.theme);
+  const setTheme = useAppStore((state) => state.setTheme);
 
   const folderRef = useRef<HTMLInputElement>(null);
   const zipRef = useRef<HTMLInputElement>(null);
@@ -136,7 +144,9 @@ export function AccessBar() {
             <span className="pill-title">{source?.label ?? '选择项目或内置样本'}</span>
             <span className="pill-sub">
               {source
-                ? `${formatNumber(files.length)} 文件 · ${formatBytes(totalBytes)} · ${dependencies.length} 依赖`
+                ? `${formatNumber(files.length)} 文件 · ${formatBytes(totalBytes)} · ${dependencies.length} 依赖${
+                    desktop ? (desktop.watching ? ' · 监听中' : ' · 监听暂停') : ''
+                  }`
                 : '文件夹 / ZIP / GitHub / 样本'}
             </span>
           </span>
@@ -254,6 +264,40 @@ export function AccessBar() {
       </div>
 
       <div className="access-actions">
+        {desktopAvailable && (
+          <button
+            className={`watch-chip${desktop ? (desktop.watching ? ' on' : '') : ''}`}
+            type="button"
+            title={desktop ? (desktop.watching ? '暂停文件监听' : '恢复文件监听') : '绑定本地项目'}
+            onClick={() => {
+              if (!desktop) void bindDesktopProject();
+              else void setWatching(!desktop.watching);
+            }}
+          >
+            <i className="watch-dot" aria-hidden="true" />
+            <span>{desktop ? (desktop.watching ? '监听中' : '已暂停') : '绑定项目'}</span>
+          </button>
+        )}
+        {desktopAvailable && desktop && (
+          <button
+            className="icon-btn"
+            type="button"
+            title="完整复检当前项目"
+            aria-label="完整复检当前项目"
+            onClick={() => void refreshDesktopProject()}
+          >
+            复检
+          </button>
+        )}
+        <button
+          className="icon-btn palette-btn"
+          type="button"
+          title="命令面板 (Ctrl+K)"
+          aria-label="命令面板"
+          onClick={() => setOverlay('palette')}
+        >
+          ⌘K
+        </button>
         <button
           className="icon-btn demo-btn"
           type="button"
@@ -262,6 +306,16 @@ export function AccessBar() {
           onClick={() => setOverlay('guide')}
         >
           演示
+        </button>
+        <button
+          className="icon-btn theme-btn"
+          type="button"
+          title={theme === 'gallery' ? '切换到暗室主题' : '切换到画廊主题'}
+          aria-label="切换主题"
+          onClick={() => setTheme(theme === 'gallery' ? 'darkroom' : 'gallery')}
+        >
+          <i className={`theme-swatch ${theme}`} aria-hidden="true" />
+          <span className="theme-label">{theme === 'gallery' ? '深色' : '浅色'}</span>
         </button>
         <button
           className={`icon-btn more-btn${menu === 'more' ? ' open' : ''}`}
@@ -295,11 +349,33 @@ export function AccessBar() {
               role="menuitem"
               onClick={() => {
                 closeMenu();
+                setOverlay('palette');
+              }}
+            >
+              <span>命令面板</span>
+              <span className="menu-caption">Ctrl+K</span>
+            </button>
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                closeMenu();
                 setOverlay('passport');
               }}
             >
               <span>上线健康护照</span>
               <span className="menu-caption">五维就绪分</span>
+            </button>
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                closeMenu();
+                setTheme(theme === 'gallery' ? 'darkroom' : 'gallery');
+              }}
+            >
+              <span>{theme === 'gallery' ? '切换到暗室主题' : '切换到画廊主题'}</span>
+              <span className="menu-caption">{theme === 'gallery' ? 'Darkroom' : 'Gallery'}</span>
             </button>
             <div className="menu-keys">
               <span className="popover-section">快捷键</span>
@@ -350,12 +426,41 @@ export function AccessBar() {
           title={checkedIds.length > 0 ? `编译 ${checkedIds.length} 项已勾选修复的 TRAE 契约` : '先在缺陷列表勾选修复项'}
           onClick={() => {
             if (checkedIds.length > 0) compileContract();
-            else setTab('contract');
+            else {
+              setView('repair');
+              setTab('contract');
+            }
           }}
         >
           导出契约
           {checkedIds.length > 0 && <span className="btn-badge mono">{checkedIds.length}</span>}
         </button>
+        {desktopAvailable && (
+          <div className="window-controls" aria-label="窗口控制">
+            <button
+              type="button"
+              aria-label="最小化"
+              onClick={() => void window.vibelens?.windowControl('minimize')}
+            >
+              —
+            </button>
+            <button
+              type="button"
+              aria-label="最大化"
+              onClick={() => void window.vibelens?.windowControl('maximize')}
+            >
+              □
+            </button>
+            <button
+              className="close"
+              type="button"
+              aria-label="关闭"
+              onClick={() => void window.vibelens?.windowControl('close')}
+            >
+              ×
+            </button>
+          </div>
+        )}
       </div>
 
       <input ref={folderRef} type="file" multiple hidden {...directoryProps} onChange={onFolder} />

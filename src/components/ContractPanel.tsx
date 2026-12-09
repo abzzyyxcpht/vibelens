@@ -3,6 +3,7 @@ import { buildFixPreview } from '../core/compiler/fixPreview';
 import { compilerFileName } from '../core/compiler/traeSolo';
 import { buildContractZip, downloadBlob, downloadText } from '../core/ingest/download';
 import { useAppStore } from '../state/store';
+import { TraeWriteDialog } from './TraeWriteDialog';
 
 type ArtifactTab = 'spec' | 'rules' | 'skill';
 
@@ -15,8 +16,11 @@ export function ContractPanel() {
   const blast = useAppStore((state) => state.blast);
   const compileContract = useAppStore((state) => state.compileContract);
   const setChecked = useAppStore((state) => state.setChecked);
+  const desktop = useAppStore((state) => state.desktop);
+  const desktopAvailable = typeof window !== 'undefined' && Boolean(window.vibelens?.isDesktop);
   const [artifactTab, setArtifactTab] = useState<ArtifactTab>('spec');
   const [copied, setCopied] = useState(false);
+  const [writeOpen, setWriteOpen] = useState(false);
 
   useEffect(() => {
     setArtifactTab('spec');
@@ -116,6 +120,11 @@ export function ContractPanel() {
               <button className="btn" type="button" onClick={() => void copyCurrent()}>
                 {copied ? '已复制' : '复制'}
               </button>
+              {desktopAvailable && desktop && (
+                <button className="btn" type="button" onClick={() => setWriteOpen(true)}>
+                  写入 .trae/
+                </button>
+              )}
             </>
           )}
         </div>
@@ -222,6 +231,9 @@ export function ContractPanel() {
           </div>
         )}
       </div>
+      {writeOpen && contract && (
+        <TraeWriteDialog artifacts={contract.artifacts} onClose={() => setWriteOpen(false)} />
+      )}
     </div>
   );
 }

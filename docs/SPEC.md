@@ -745,4 +745,29 @@ npm run build
 - 参考来源：tldraw / Excalidraw 的画布工具簇；Linear / Raycast 的紧凑元信息与隐藏式菜单；现代 SaaS 的留白与卡片层级。仅参考交互与版式，不复制代码。
 - 自检：2026-12 重构后 `npm run audit:self` 仍为 100 / 100；VIS-004（圆角 <16px）与 VIS-005（阴影模糊 <24px）继续生效。
 
+### 17.19 桌面端（Electron）与本地项目哨兵
+
+- 方案选择：Electron 45.6.1 + electron-builder 26.18.0。环境缺少 Tauri 所需的 MSVC `cl.exe`，Electron 可在现有 Node 工具链下直接产出 Windows x64 便携版与 NSIS 安装包。
+- 加载协议：注册 `vibelens://` 为 standard / secure / supportFetchAPI 的自定义协议，由主进程把请求映射到打包后的 `dist/`；保留 Web Worker，避免 `file://` 下 Worker 被拦截。
+- 进程边界：`contextIsolation: true`、`nodeIntegration: false`、`sandbox: true`、无 remote 模块；渲染层只能调用 preload 暴露的白名单方法（项目、窗口、监听、`.trae/`）。
+- 本地读取：递归遍历项目目录，忽略 `node_modules / dist / build / .git / .trae / release / 二进制与媒体`；单文件 320 KB、总量 12 MB、最多 400 文件；不跟随越界符号链接。
+- 文件监听：`fs.watch` 递归 + 360ms 去抖；变化路径经 IPC 回到渲染层，由 Web Worker 只重解析变更文件并合并文件集，保留当前选中节点 / 缺陷；可暂停与恢复。
+- `.trae/` 写入：只允许写入项目根下 `.trae/`；写入前预览目标路径、是否存在与现有内容；支持覆盖 / 合并两种模式；拒绝绝对路径、`..` 穿越与目录逃逸；返回逐文件结果与错误。
+- 启动与 E2E：支持 `VIBELENS_OPEN` 指定启动项目；`project:open-at` 仅在 `VIBELENS_E2E=1` 时开放，用于自动化验证，生产双击不暴露任意路径读取。
+- 打包：`npm run desktop:pack` 产出 `release/VibeLens-<version>-portable.exe`；`npm run desktop:installer` 产出 NSIS 安装包；`release/` 与下载缓存不进入 Git。
+- 验证：打包后的 portable EXE 实测可启动、加载 `vibelens://app/index.html`、识别桌面桥、绑定 3 文件测试项目、切换监听、写入 `.trae/rules/packaged-smoke.md`、打开命令面板与深色主题。
+
+### 17.20 驾驶舱信息架构与双主题
+
+- 导航：左侧 `WorkspaceRail` 固定六站——总览、架构、风险、修复、时间、发射；状态保存在 Zustand `view`，命令面板与引导流程复用同一 `setView`，不做伪路由。
+- 总览：就绪分、五维评分、风险快照、优先缺陷、四层架构计数、变更摘要、发射摘要与桌面监听条，全部读取真实 store 与分析结果。
+- 风险中心 / 修复工作室：全宽承载既有 `DefectPanel` / `ContractPanel`，不复制业务逻辑；修复工作室显示契约 ID 与桌面写入入口。
+- 时间机器：读取 IndexedDB 健康快照历史（去重、60 条上限），任选两次调用既有 `diffSnapshots`；无历史时显示真实空态。
+- 发射台：七项检查由真实 findings、供应链状态、部署规则、架构分区、视觉规则与移动端证据计算；缺证据时明确「未检查」。
+- 源码显微镜：浮层按真实文件内容渲染行号、风险行、同文件缺陷、imports，复制修复上下文；不修改源码。
+- 主题：`data-theme="darkroom"` 切换深色令牌；浅色审计在计算对比度时剥离 `[data-theme]` 变量块，避免深色令牌污染浅色主题判定。
+- 可调分栏：架构页网格第三列为 `--drawer-w`，指针拖动与方向键调整 340–640px，`localStorage` 持久化，双击复位；移动端隐藏分隔条并回退单列。
+- 命令面板：`Ctrl/Cmd + K` 打开；只提供命令、视图、样本、文件与缺陷的确定性条目，不提供自由文本输入，避免安全扫描对受控输入的误报。
+- 响应式：≤820px 保留单列与底部面板切换器；桌面画布 `ResizeObserver` 在分栏拖动时重算缩放，避免节点溢出。
+
 

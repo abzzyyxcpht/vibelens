@@ -1,9 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
+import type {
+  CSSProperties,
+  KeyboardEvent as ReactKeyboardEvent,
+  PointerEvent as ReactPointerEvent,
+} from 'react';
 import { getSample, SAMPLE_PROJECTS } from './samples/manifest';
 import { useAppStore } from './state/store';
 import type { DrawerTab } from './state/store';
 import { AccessBar } from './components/AccessBar';
 import { ClickPulse } from './components/ClickPulse';
+import { CommandPalette } from './components/CommandPalette';
 import { GraphView } from './components/GraphView';
 import { GuideOverlay, GUIDE_STORAGE_KEY } from './components/GuideOverlay';
 import { HealthBanner } from './components/HealthBanner';
@@ -11,7 +17,14 @@ import { HealthOverlay } from './components/HealthOverlay';
 import { InspectorDrawer } from './components/InspectorDrawer';
 import { PassportOverlay } from './components/PassportOverlay';
 import { RulesDrawer } from './components/RulesDrawer';
+import { SourceLensOverlay } from './components/SourceLensOverlay';
 import { StatusBar } from './components/StatusBar';
+import { LaunchView } from './components/workspace/LaunchView';
+import { OverviewView } from './components/workspace/OverviewView';
+import { RepairStudio } from './components/workspace/RepairStudio';
+import { RiskCenter } from './components/workspace/RiskCenter';
+import { TimelineView } from './components/workspace/TimelineView';
+import { WorkspaceRail } from './components/workspace/WorkspaceRail';
 
 function parseTab(value: string | null): DrawerTab | undefined {
   return value === 'defects' || value === 'blast' || value === 'contract' ? value : undefined;
@@ -40,8 +53,20 @@ export default function App() {
   const overlay = useAppStore((state) => state.overlay);
   const setOverlay = useAppStore((state) => state.setOverlay);
   const findings = useAppStore((state) => state.findings);
+  const view = useAppStore((state) => state.view);
+  const applyDesktopChanges = useAppStore((state) => state.applyDesktopChanges);
+  const ingestDesktopProject = useAppStore((state) => state.ingestDesktopProject);
   const [dragging, setDragging] = useState(false);
   const [pane, setPane] = useState<'canvas' | 'drawer'>('canvas');
+  const [drawerWidth, setDrawerWidth] = useState(() => {
+    try {
+      const saved = Number(localStorage.getItem('vibelens.drawerWidth'));
+      if (Number.isFinite(saved) && saved >= 340 && saved <= 640) return saved;
+    } catch {
+      /* 本地存储不可用时使用默认宽度 */
+    }
+    return 400;
+  });
   const bootstrapped = useRef(false);
   const guideShown = useRef(false);
   const dragDepth = useRef(0);
@@ -50,6 +75,78 @@ export default function App() {
   useEffect(() => {
     if (!hasProject) setPane('canvas');
   }, [hasProject]);
+
+  const resizeDrawer = (width: number): void => {
+    const next = Math.round(Math.min(640, Math.max(340, width)));
+    setDrawerWidth(next);
+    try {
+      localStorage.setItem('vibelens.drawerWidth', String(next));
+    } catch {
+      /* 本地存储不可用时仅保留内存状态 */
+    }
+  };
+
+  const onSplitterDown = (event: ReactPointerEvent<HTMLDivElement>): void => {
+    event.preventDefault();
+    const startX = event.clientX;
+    const startWidth = drawerWidth;
+    document.body.classList.add('resizing');
+    const move = (moveEvent: PointerEvent) => resizeDrawer(startWidth - (moveEvent.clientX - startX));
+    const up = () => {
+      document.body.classList.remove('resizing');
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', up);
+      window.removeEventListener('pointercancel', up);
+    };
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', up);
+    window.addEventListener('pointercancel', up);
+  };
+
+  const onSplitterKey = (event: ReactKeyboardEvent<HTMLDivElement>): void => {
+    if (event.key === 'ArrowLeft') {
+      event.preventDefault();
+      resizeDrawer(drawerWidth + 24);
+    } else if (event.key === 'ArrowRight') {
+      event.preventDefault();
+      resizeDrawer(drawerWidth - 24);
+    } else if (event.key === 'Home') {
+      event.preventDefault();
+      resizeDrawer(400);
+    }
+  };
+
+  useEffect(() => {
+    const bridge = typeof window !== 'undefined' ? window.vibelens : undefined;
+    if (!bridge) return;
+    let cancelled = false;
+    void bridge
+      .startupProject()
+      .then((project) => {
+        if (!cancelled && project) void ingestDesktopProject(project);
+      })
+      .catch(() => {
+        /* 启动项目读取失败时保留落地页，由用户手动绑定 */
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [ingestDesktopProject]);
+
+  useEffect(() => {
+    const bridge = typeof window !== 'undefined' ? window.vibelens : undefined;
+    if (!bridge) return;
+    const offChanged = bridge.onChanged((paths) => {
+      void applyDesktopChanges(paths);
+    });
+    const offError = bridge.onWatchError((message) => {
+      useAppStore.setState({ error: `文件监听异常：${message}` });
+    });
+    return () => {
+      offChanged();
+      offError();
+    };
+  }, [applyDesktopChanges]);
 
   useEffect(() => {
     if (bootstrapped.current) return;
@@ -119,6 +216,18 @@ export default function App() {
   }, [loadSample, setOverlay]);
 
   useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
+        event.preventDefault();
+        const current = useAppStore.getState().overlay;
+        setOverlay(current === 'palette' ? 'none' : 'palette');
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [setOverlay]);
+
+  useEffect(() => {
     if (phase !== 'ready' || guideShown.current) return;
     guideShown.current = true;
     let seen = false;
@@ -131,20 +240,60 @@ export default function App() {
   }, [phase, setOverlay]);
 
   return (
-    <div className={`app-shell${hasProject ? '' : ' no-project'}`}>
+    <div
+      className={`app-shell${hasProject ? '' : ' no-project'}${
+        hasProject && view !== 'architecture' ? ' no-switcher' : ''
+      }`}
+    >
       <AccessBar />
       <HealthBanner />
-      <main
-        className={`workbench ${
-          hasProject ? (pane === 'drawer' ? 'show-drawer' : 'show-canvas') : 'no-inspector show-canvas'
-        }`}
-      >
-        <section className="canvas-pane">
-          <GraphView />
-        </section>
-        <InspectorDrawer />
-      </main>
-      {hasProject && (
+      {hasProject ? (
+        <main className="workspace-view">
+          <WorkspaceRail />
+          <div className="workspace-main">
+            {view === 'overview' && <OverviewView />}
+            {view === 'architecture' && (
+              <div
+                className={`workbench ${pane === 'drawer' ? 'show-drawer' : 'show-canvas'}`}
+                style={{ '--drawer-w': `${drawerWidth}px` } as CSSProperties}
+              >
+                <section className="canvas-pane">
+                  <GraphView />
+                </section>
+                <div
+                  className="pane-splitter"
+                  role="separator"
+                  aria-orientation="vertical"
+                  aria-label="调整缺陷面板宽度"
+                  aria-valuemin={340}
+                  aria-valuemax={640}
+                  aria-valuenow={drawerWidth}
+                  tabIndex={0}
+                  title="拖动调整宽度 · 双击复位"
+                  onPointerDown={onSplitterDown}
+                  onKeyDown={onSplitterKey}
+                  onDoubleClick={() => resizeDrawer(400)}
+                >
+                  <i />
+                </div>
+                <InspectorDrawer />
+              </div>
+            )}
+            {view === 'risks' && <RiskCenter />}
+            {view === 'repair' && <RepairStudio />}
+            {view === 'timeline' && <TimelineView />}
+            {view === 'launch' && <LaunchView />}
+          </div>
+        </main>
+      ) : (
+        <main className="workbench no-inspector show-canvas">
+          <section className="canvas-pane">
+            <GraphView />
+          </section>
+          <InspectorDrawer />
+        </main>
+      )}
+      {hasProject && view === 'architecture' && (
         <nav className="mobile-switcher" aria-label="移动端面板切换">
           <button
             className={pane === 'canvas' ? 'active' : ''}
@@ -168,6 +317,8 @@ export default function App() {
       {overlay === 'passport' && <PassportOverlay />}
       {overlay === 'health' && <HealthOverlay />}
       {overlay === 'guide' && <GuideOverlay />}
+      {overlay === 'palette' && <CommandPalette onClose={() => setOverlay('none')} />}
+      {overlay === 'source' && <SourceLensOverlay />}
       {dragging && (
         <div className="drop-overlay">
           <div className="msg">

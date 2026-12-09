@@ -224,12 +224,16 @@ export const contrastRule: AuditRule = {
     const variables: Record<string, string> = {};
     const cssPaths = [...facts.contentByPath.keys()].filter((path) => /\.(css|scss|vue)$/i.test(path)).sort();
     for (const path of cssPaths) {
-      const content = facts.contentByPath.get(path) ?? '';
+      // 双主题：暗色令牌不能覆盖浅色主题的全局变量，否则浅色按钮会被误判为低对比度。
+      const content = (facts.contentByPath.get(path) ?? '').replace(/\[data-theme[^\]]*\]\s*\{[^{}]*\}/gi, ' ');
       for (const match of content.matchAll(/(--[\w-]+)\s*:\s*([^;}\n]+)/g)) {
         variables[match[1]] = match[2].trim();
       }
     }
-    const hits = evaluateContrast(parsed?.css ?? [], variables);
+    const lightDeclarations = (parsed?.css ?? []).filter(
+      (declaration) => !/\[data-theme/i.test(declaration.selector),
+    );
+    const hits = evaluateContrast(lightDeclarations, variables);
     if (hits.length === 0) return [];
     const worst = [...hits].sort((a, b) => a.ratio - b.ratio || a.line - b.line)[0];
     const samples = hits
