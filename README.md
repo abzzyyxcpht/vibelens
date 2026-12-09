@@ -4,6 +4,15 @@
 
 Layer 0（架构透视、规则审计、冲击波、契约编译、健康护照、蓝图导出）零 Key、零付费、断网可用；语义深诊为可选增强，Key 只存在于服务端。
 
+![码镜 VibeLens 驾驶舱总览](docs/screenshots/overview.png)
+
+<p align="center">
+  <img src="docs/screenshots/architecture.png" width="49%" alt="架构画布与可调分栏" />
+  <img src="docs/screenshots/source-lens.png" width="49%" alt="源码显微镜" />
+  <img src="docs/screenshots/darkroom.png" width="49%" alt="Darkroom 深色主题" />
+  <img src="docs/screenshots/command-palette.png" width="49%" alt="命令面板" />
+</p>
+
 ## 本地运行
 
 ```bash
