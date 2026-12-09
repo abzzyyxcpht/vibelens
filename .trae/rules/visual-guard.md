@@ -53,11 +53,11 @@
 
 ## 4. 字体与数字
 
-- 正文：`Segoe UI Variable Text / Segoe UI / MiSans / HarmonyOS Sans SC / PingFang SC` 系统栈，禁止外链字体。
-- 展示标题：`Segoe UI Variable Display` 系统栈，字距 -0.04em 至 -0.06em；正文 13–15px。
+- 正文：`Segoe UI Variable Text / Segoe UI / SF Pro / MiSans / HarmonyOS Sans SC / PingFang SC` 系统栈，禁止外链字体。
+- 展示标题：`Segoe UI Variable Display` 系统栈，字距 -0.04em 至 -0.06em；正文 14px / 行高 1.62；页面标题 38px。
 - 数字、路径、行号、规则 ID、CWE、文件大小、LOC：强制等宽栈，并加 `font-variant-numeric: tabular-nums`。
-- 中文正文行高 1.6；元信息 1.5。
-- 标签使用 8–10px 大写 / 字距 0.12–0.2em；正文不小于 11px；画布节点文字不小于 7px（≤560px 隐藏节点元信息）。
+- 中文正文行高 1.6–1.7；元信息 1.5。
+- 标签使用 10–11.5px 大写 / 字距 0.12–0.2em；8px 只允许装饰性编号；画布节点文字不小于 7px（≤560px 隐藏节点元信息）。
 
 ## 5. 线条与表面
 

@@ -796,3 +796,12 @@ npm run build
 - 移动端：覆盖桌面三栏规则，恢复横向导航与单列工作区；总览单列、发射检查两行网格、设置全屏；画布四列在 ≤560px 压缩到 64px 列宽并隐藏节点元信息，避免节点互相覆盖或被裁切。
 - 窗口交互：Electron 主进程新增 `window:state` 与最大化/还原事件；preload 暴露 `windowState` / `onWindowState`；标题栏双击最大化/还原，按钮在最大化时切换为还原图标；窗口键为 46×32px、无外框、关闭键红色悬停，符合 Windows 使用习惯。
 - 验收：1920×1080 / 1440×900 / 1280×720 / 375×812 四档实测无横向溢出；落地页、总览、风险、发射、源码、设置滚轮均通过；Electron 标题栏按钮、最大化图标、双击与滚轮通过。
+
+### 17.23 阅读体验、字体层级与搜索便利性
+
+- 字体选择：继续采用系统字体优先，不引入外链或大体积中文字体。拉丁优先 `Segoe UI Variable Text/Display`（Windows 11）、`SF Pro`（macOS）；中文回退 `MiSans / HarmonyOS Sans SC / PingFang SC / Microsoft YaHei UI / Noto Sans SC`；等宽使用 `Cascadia Code / SF Mono / JetBrains Mono / Consolas`。理由：中文字形覆盖、离线可用、桌面原生渲染均优于强行捆绑 Inter/Geist。
+- 排版基线：正文 14px / 1.62；页面主标题 38px / 1.1；区块标题 28px；卡片标题 14.5–16px；元信息 10–11.5px；命令面板输入 14px；源码 12px / 1.65；所有数字启用 `tabular-nums`。8px 仅保留装饰性编号，不承载正文。
+- 阅读优化：标题 `text-wrap: balance`、正文 `text-wrap: pretty`；路径单行省略 + `title` 完整路径；风险正文 12.5px / 1.7；健康分下方直接展示五维权重 `安全30 / 供应链20 / 部署22 / 架构14 / 视觉14`；就绪分 title 说明阻断封顶规则。
+- 命令面板：新增受控搜索框，覆盖命令、视图、全部文件路径、全部缺陷、外部模块与 41 条规则；按标签 / 提示 / 分组 / keywords 本地过滤；分组标题、空结果提示、方向键选择、Enter 执行、Esc 关闭、活动项滚动入视；不发送任何网络请求。
+- 便利性：缺陷 `path:line` 与源码路径支持复制并显示「已复制」；上次工作区写入 `localStorage` 并在项目载入时恢复；设置页新增「重置外观与视图」。
+- 交互控件：按钮 30–32px 高、输入 28px、筛选 chip 28px、检查器标签 46px；统一 hover / active / focus / disabled；复制按钮停止事件冒泡，不触发行选中。

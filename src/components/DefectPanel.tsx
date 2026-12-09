@@ -4,6 +4,7 @@ import type { Finding, FindingCategory, Severity } from '../core/types';
 import { CATEGORY_LABEL } from '../core/types';
 import { useAppStore } from '../state/store';
 import { CodeSnippet } from './CodeSnippet';
+import { CopyButton } from './CopyButton';
 import { SeverityChip } from './SeverityChip';
 
 const CATEGORY_KEYS: FindingCategory[] = [
@@ -173,7 +174,13 @@ export function DefectPanel() {
           </div>
           <div className="defect-title">{finding.title}</div>
           <div className="defect-loc" title={`${finding.file}:${finding.line}`}>
-            {finding.file}:{finding.line}
+            <span>{finding.file}:{finding.line}</span>
+            <CopyButton
+              value={`${finding.file}:${finding.line}`}
+              label=""
+              title="复制文件路径与行号"
+              className="copy-icon-only"
+            />
           </div>
           <div className="defect-excerpt" title={finding.excerpt}>
             {finding.excerpt}

@@ -3366,3 +3366,1033 @@ body {
 .vl-overlay-body {
   padding: 16px 22px;
 }
+
+/* ============================================================================
+   Typography v4 · 长时间阅读优先
+   依据：Linear 13px 正文 + Inter 节奏、Notion 1.5–1.6 行高、
+   Raycast 紧凑但可读的桌面密度、Apple 17pt 正文的内容优先原则。
+   这里把 8–10px 的元信息提升到 10–11px，把 13px 正文提升到 14px。
+   ========================================================================== */
+
+body {
+  font-size: 14px;
+  line-height: 1.62;
+  letter-spacing: 0;
+  font-kerning: normal;
+  font-variant-ligatures: common-ligatures;
+  font-feature-settings: "kern" 1, "liga" 1, "tnum" 1;
+}
+
+h1,
+h2,
+h3 {
+  text-wrap: balance;
+}
+
+p,
+.landing-lead,
+.view-head p,
+.launch-copy {
+  text-wrap: pretty;
+}
+
+button,
+input,
+select,
+textarea {
+  font-family: var(--sans);
+  font-size: 12.5px;
+}
+
+.mono,
+code,
+kbd,
+.rule-id,
+.cwe,
+.defect-loc,
+.focus-main em,
+.arch-row b,
+.arch-row em,
+.dial-meta,
+.page-meta .mono,
+.side-meta,
+.side-stats strong,
+.status-bar,
+.cmd-mark,
+.cmd-hint,
+.cmd-item-group,
+.cmd-foot,
+.cmd-group-label {
+  font-variant-numeric: tabular-nums;
+}
+
+/* 顶栏 */
+.brand-name {
+  font-size: 16px;
+  font-weight: 660;
+  line-height: 1.1;
+}
+
+.brand-sub {
+  font-size: 8.5px;
+  line-height: 1.25;
+  letter-spacing: 0.18em;
+}
+
+.pill-title {
+  font-size: 13px;
+  font-weight: 620;
+  line-height: 1.35;
+}
+
+.pill-sub {
+  font-size: 10.5px;
+  line-height: 1.45;
+}
+
+.icon-btn {
+  font-size: 11.5px;
+}
+
+.watch-chip {
+  font-size: 11px;
+}
+
+.btn {
+  font-size: 12px;
+  font-weight: 560;
+}
+
+.btn.tiny {
+  font-size: 10.5px;
+}
+
+/* 导航与状态栏 */
+.rail-label {
+  font-size: 11px;
+  line-height: 1.35;
+}
+
+.rail-index {
+  font-size: 8px;
+}
+
+.rail-watch {
+  font-size: 9px;
+}
+
+.status-bar {
+  font-size: 10px;
+  line-height: 1.4;
+}
+
+.status-cell {
+  padding: 0 11px;
+}
+
+/* 页面骨架 */
+.view-kicker {
+  font-size: 10px;
+  letter-spacing: 0.15em;
+}
+
+.page-head {
+  padding: 30px 0 24px;
+}
+
+.page-head h1 {
+  font-size: 38px;
+  line-height: 1.1;
+  letter-spacing: -0.045em;
+}
+
+.page-meta {
+  font-size: 11.5px;
+  line-height: 1.6;
+}
+
+.view-head {
+  padding: 28px 32px 20px;
+}
+
+.view-head h1 {
+  font-size: 31px;
+  line-height: 1.12;
+  letter-spacing: -0.04em;
+}
+
+.view-head p {
+  font-size: 13px;
+  line-height: 1.65;
+}
+
+.view-count {
+  font-size: 10.5px;
+}
+
+.text-btn {
+  font-size: 11px;
+}
+
+/* 总览 */
+.dial-number {
+  font-size: 74px;
+  line-height: 0.96;
+}
+
+.dial-verdict {
+  height: 24px;
+  padding: 0 9px;
+  font-size: 11px;
+}
+
+.dial-meta {
+  margin-top: 11px;
+  font-size: 9.5px;
+  line-height: 1.5;
+}
+
+.dimension-stack {
+  gap: 13px;
+}
+
+.dimension-row {
+  grid-template-columns: 62px minmax(0, 1fr) 28px;
+  gap: 11px;
+}
+
+.dimension-name {
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.dimension-row b {
+  font-size: 11.5px;
+}
+
+.risk-cell {
+  padding: 12px 14px;
+}
+
+.risk-cell span {
+  font-size: 9.5px;
+  line-height: 1.45;
+  letter-spacing: 0.03em;
+}
+
+.risk-cell strong {
+  font-size: 27px;
+}
+
+.section-line {
+  padding-bottom: 11px;
+}
+
+.card-meta {
+  font-size: 10.5px;
+}
+
+.focus-row {
+  grid-template-columns: 26px 6px minmax(0, 1fr) 68px 14px;
+  gap: 12px;
+  padding: 15px 4px;
+}
+
+.focus-index {
+  font-size: 9.5px;
+}
+
+.focus-main b {
+  font-size: 14.5px;
+  font-weight: 590;
+  line-height: 1.38;
+}
+
+.focus-main em {
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.focus-rule {
+  font-size: 10.5px;
+}
+
+.focus-foot {
+  padding-top: 12px;
+  font-size: 10px;
+  line-height: 1.5;
+}
+
+.arch-row {
+  grid-template-columns: 60px minmax(0, 1fr) 26px 46px;
+  gap: 10px;
+  padding: 10px 2px;
+}
+
+.arch-name {
+  font-size: 11.5px;
+}
+
+.arch-row b {
+  font-size: 11px;
+}
+
+.arch-row em {
+  font-size: 9.5px;
+}
+
+.side-meta {
+  padding-top: 10px;
+  font-size: 10px;
+}
+
+.side-stats {
+  padding-top: 14px;
+}
+
+.side-stats span {
+  font-size: 9.5px;
+}
+
+.side-stats strong {
+  font-size: 21px;
+}
+
+.launch-copy {
+  font-size: 12.5px;
+  line-height: 1.7;
+}
+
+.launch-meta {
+  gap: 6px;
+  font-size: 10px;
+  line-height: 1.5;
+}
+
+.sentinel-main h2 {
+  font-size: 15px;
+}
+
+.sentinel-main p {
+  font-size: 10px;
+}
+
+.sentinel-meta {
+  font-size: 10px;
+  line-height: 1.55;
+}
+
+/* 风险中心 */
+.defect-head {
+  padding: 16px 32px 14px;
+}
+
+.defect-head-title {
+  font-size: 10px;
+  letter-spacing: 0.08em;
+}
+
+.analysis-mode-row {
+  font-size: 10.5px;
+  line-height: 1.5;
+}
+
+.mode-supply {
+  font-size: 9.5px;
+}
+
+.filter-row {
+  gap: 6px;
+}
+
+.chip {
+  height: 28px;
+  padding: 0 10px;
+  font-size: 11px;
+}
+
+.category-select {
+  height: 28px;
+  font-size: 11px;
+}
+
+.risk-center .defect-row {
+  padding: 17px 4px 17px 18px;
+}
+
+.defect-title {
+  margin-top: 6px;
+  font-size: 14.5px;
+  line-height: 1.42;
+  font-weight: 600;
+}
+
+.defect-loc {
+  margin-top: 3px;
+  font-size: 10.5px;
+  line-height: 1.5;
+}
+
+.defect-excerpt {
+  margin-top: 8px;
+  padding: 7px 10px;
+  font-size: 11.5px;
+  line-height: 1.6;
+}
+
+.severity-chip {
+  height: 21px;
+  padding: 0 7px;
+  font-size: 9.5px;
+}
+
+.rule-id,
+.cwe {
+  font-size: 9.5px;
+}
+
+.defect-detail,
+.defect-suggestion {
+  font-size: 12.5px;
+  line-height: 1.7;
+}
+
+.defect-suggestion span {
+  font-size: 10.5px;
+}
+
+.checkbox {
+  width: 16px;
+  height: 16px;
+  font-size: 10px;
+}
+
+.defect-spine {
+  top: 17px;
+  bottom: 17px;
+}
+
+.warning-section-head {
+  padding: 13px 0 9px;
+  font-size: 10px;
+}
+
+/* 修复 / 时间 / 发射 */
+.repair-studio .panel-scroll {
+  padding: 24px 32px 36px;
+}
+
+.repair-studio .section-head h2 {
+  font-size: 16px;
+}
+
+.contract-hero {
+  padding: 22px 24px;
+}
+
+.timeline-layout {
+  padding: 24px 32px 32px;
+}
+
+.timeline-entry {
+  padding: 14px 10px;
+}
+
+.timeline-main b {
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.timeline-main em {
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.timeline-score {
+  font-size: 24px;
+}
+
+.timeline-risk {
+  font-size: 10.5px;
+}
+
+.launch-summary {
+  gap: 36px;
+  padding: 22px 32px;
+}
+
+.launch-score strong {
+  font-size: 48px;
+}
+
+.launch-counters {
+  gap: 32px;
+}
+
+.launch-counters span {
+  font-size: 10px;
+}
+
+.launch-counters b {
+  font-size: 24px;
+}
+
+.launch-checks {
+  padding: 6px 32px 22px;
+}
+
+.launch-checks li {
+  grid-template-columns: 96px 160px minmax(0, 1fr);
+  gap: 14px;
+  padding: 15px 0;
+}
+
+.launch-status {
+  height: 23px;
+  font-size: 9.5px;
+}
+
+.launch-label {
+  font-size: 13px;
+  font-weight: 590;
+}
+
+.launch-detail {
+  font-size: 12px;
+  line-height: 1.55;
+}
+
+.launch-note {
+  margin: 12px 32px 24px;
+  font-size: 11.5px;
+  line-height: 1.65;
+}
+
+/* 架构 */
+.canvas-toolbar {
+  height: 48px;
+}
+
+.legend-chip {
+  height: 25px;
+  padding: 0 9px;
+  font-size: 10.5px;
+}
+
+.tabs {
+  height: 46px;
+}
+
+.tab {
+  font-size: 11.5px;
+}
+
+.tab-index {
+  font-size: 8px;
+}
+
+.tab-count {
+  min-width: 17px;
+  height: 17px;
+  font-size: 9px;
+  line-height: 17px;
+}
+
+.canvas-foot {
+  font-size: 10.5px;
+}
+
+.inspector .defect-title {
+  font-size: 13px;
+}
+
+.inspector .defect-loc {
+  font-size: 10px;
+}
+
+.inspector .defect-excerpt {
+  font-size: 11px;
+}
+
+.graph-stage .node-name {
+  font-size: 7.8px;
+}
+
+.graph-stage .node-meta {
+  font-size: 6.4px;
+}
+
+/* 命令面板 */
+.cmd-head {
+  gap: 10px;
+  padding: 14px 16px;
+}
+
+.cmd-mark {
+  font-size: 9.5px;
+}
+
+.cmd-input {
+  flex: 1;
+  min-width: 0;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font-family: var(--sans);
+  font-size: 14px;
+  letter-spacing: -0.01em;
+  outline: none;
+}
+
+.cmd-input::placeholder {
+  color: var(--ink-3);
+  opacity: 0.85;
+}
+
+.cmd-input:focus-visible {
+  outline: none;
+}
+
+.cmd-hint {
+  font-size: 9.5px;
+}
+
+.cmd-list {
+  padding: 6px 6px 8px;
+}
+
+.cmd-group-label {
+  position: sticky;
+  top: -6px;
+  z-index: 1;
+  padding: 8px 11px 5px;
+  background: var(--panel-raised);
+  font-family: var(--mono);
+  font-size: 9px;
+  letter-spacing: 0.1em;
+  color: var(--ink-3);
+}
+
+.cmd-item {
+  padding: 10px 11px;
+}
+
+.cmd-item-main b {
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.cmd-item-main em {
+  font-size: 10.5px;
+  line-height: 1.5;
+}
+
+.cmd-item-group {
+  font-size: 9px;
+}
+
+.cmd-foot {
+  gap: 16px;
+  padding: 10px 16px;
+  font-size: 9.5px;
+}
+
+.cmd-empty {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 26px 18px 30px;
+  color: var(--ink-3);
+}
+
+.cmd-empty b {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.cmd-empty span {
+  font-size: 11.5px;
+  line-height: 1.6;
+}
+
+/* 源码与浮层 */
+.source-meta {
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.source-code {
+  font-size: 12px;
+  line-height: 1.65;
+}
+
+.source-ln {
+  font-size: 10.5px;
+}
+
+.source-finding b {
+  font-size: 12.5px;
+}
+
+.source-finding em,
+.source-finding span {
+  font-size: 10.5px;
+}
+
+.vl-overlay-head p {
+  font-size: 11.5px;
+}
+
+.settings-head p {
+  font-size: 12.5px;
+}
+
+.setting-copy b {
+  font-size: 13px;
+}
+
+.setting-copy span {
+  font-size: 11.5px;
+  line-height: 1.6;
+}
+
+.settings-path {
+  font-size: 10px;
+}
+
+.settings-foot span {
+  font-size: 9.5px;
+}
+
+/* 落地页 */
+.edition-strip {
+  font-size: 9px;
+  line-height: 1.5;
+}
+
+.landing-eyebrow {
+  font-size: 9.5px;
+  line-height: 1.5;
+}
+
+.landing-lead {
+  font-size: 16px;
+  line-height: 1.75;
+}
+
+.landing-trust {
+  font-size: 9.5px;
+  line-height: 1.5;
+}
+
+.section-kicker {
+  font-size: 9.5px;
+  line-height: 1.5;
+}
+
+.section-head h2 {
+  font-size: 28px;
+  line-height: 1.3;
+}
+
+.feature-card h3 {
+  font-size: 22px;
+  line-height: 1.35;
+}
+
+.feature-card p {
+  font-size: 13.5px;
+  line-height: 1.75;
+}
+
+.workflow span {
+  font-size: 18px;
+}
+
+.workflow p {
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.sample-tile h3 {
+  font-size: 22px;
+  line-height: 1.35;
+}
+
+.sample-tile p {
+  font-size: 13px;
+  line-height: 1.7;
+}
+
+.sample-tile-stack {
+  font-size: 9.5px;
+}
+
+.preview-row b {
+  font-size: 10.5px;
+}
+
+.preview-row span {
+  font-size: 8.5px;
+}
+
+.preview-foot {
+  font-size: 10px;
+}
+
+.landing-footer {
+  font-size: 10px;
+}
+
+/* 排版响应式 */
+@media (max-width: 1280px) {
+  .page-head h1 {
+    font-size: 34px;
+  }
+
+  .dial-number {
+    font-size: 66px;
+  }
+
+  .landing h1 {
+    font-size: 54px;
+  }
+}
+
+@media (max-width: 900px) {
+  .page-head h1 {
+    font-size: 30px;
+  }
+
+  .dial-number {
+    font-size: 60px;
+  }
+
+  .landing h1 {
+    font-size: 46px;
+  }
+
+  .view-head h1 {
+    font-size: 28px;
+  }
+}
+
+@media (max-width: 560px) {
+  body {
+    font-size: 13.5px;
+  }
+
+  .page-head h1 {
+    font-size: 27px;
+  }
+
+  .page-meta {
+    font-size: 10.5px;
+  }
+
+  .dial-number {
+    font-size: 58px;
+  }
+
+  .dimension-name {
+    font-size: 11.5px;
+  }
+
+  .focus-main b {
+    font-size: 13.5px;
+  }
+
+  .focus-main em {
+    font-size: 10.5px;
+  }
+
+  .risk-cell strong {
+    font-size: 24px;
+  }
+
+  .risk-cell span {
+    font-size: 9px;
+  }
+
+  .landing h1 {
+    font-size: 38px;
+  }
+
+  .landing-lead {
+    font-size: 14.5px;
+  }
+
+  .feature-card h3,
+  .sample-tile h3 {
+    font-size: 20px;
+  }
+
+  .feature-card p,
+  .sample-tile p {
+    font-size: 13px;
+  }
+
+  .section-head h2 {
+    font-size: 24px;
+  }
+
+  .defect-title {
+    font-size: 14px;
+  }
+
+  .defect-loc {
+    font-size: 10px;
+  }
+
+  .defect-excerpt {
+    font-size: 11px;
+  }
+
+  .view-head p {
+    font-size: 12.5px;
+  }
+
+  .cmd-input {
+    font-size: 16px;
+  }
+
+  .cmd-item-main b {
+    font-size: 13px;
+  }
+
+  .settings-head h2 {
+    font-size: 24px;
+  }
+}
+
+/* 复制反馈 */
+.copy-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 23px;
+  padding: 0 6px;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--ink-3);
+  font-family: var(--sans);
+  font-size: 10.5px;
+  line-height: 1;
+  white-space: nowrap;
+  transition: color 140ms ease, background 140ms ease, border-color 140ms ease;
+}
+
+.copy-btn svg {
+  width: 11px;
+  height: 11px;
+  stroke: currentColor;
+  stroke-width: 1.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.copy-btn:hover {
+  border-color: var(--line);
+  background: var(--panel);
+  color: var(--ink);
+}
+
+.copy-btn.copied {
+  color: var(--seal-ok);
+}
+
+.defect-loc {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  min-width: 0;
+}
+
+.defect-loc > span:first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.copy-icon-only {
+  width: 22px;
+  min-width: 22px;
+  padding: 0;
+  justify-content: center;
+  opacity: 0.45;
+}
+
+.copy-icon-only span {
+  display: none;
+}
+
+.defect-row:hover .copy-icon-only,
+.copy-icon-only:focus-visible {
+  opacity: 1;
+}
+
+.source-meta .copy-btn {
+  margin-left: auto;
+}
+
+.dimension-note {
+  margin: 2px 0 0;
+  padding-top: 4px;
+  border-top: 1px solid var(--line);
+  font-size: 9.5px;
+  line-height: 1.55;
+  color: var(--ink-3);
+}
+
+.settings-foot-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.settings-foot .btn.quiet {
+  border-color: transparent;
+  background: transparent;
+  color: var(--ink-3);
+}
+
+.settings-foot .btn.quiet:hover {
+  border-color: var(--line);
+  background: var(--panel);
+  color: var(--ink);
+}
+
+/* 超宽屏限制阅读宽度，避免 1920 下行长过长。 */
+@media (min-width: 1600px) {
+  .overview,
+  .view-card {
+    width: 100%;
+    max-width: 1640px;
+    margin-left: auto;
+    margin-right: auto;
+  }
+}
+
+/* 最后一档微调：仍属元信息，但不再低于 10px。 */
+.risk-cell span,
+.dimension-note,
+.focus-index,
+.arch-row em {
+  font-size: 10px;
+}
+
+.status-bar {
+  font-size: 10.5px;
+}
+
+.cmd-group-label {
+  font-size: 9.5px;
+}
+
+.rail-index {
+  font-size: 8.5px;
+}

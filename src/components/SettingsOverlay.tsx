@@ -21,6 +21,7 @@ export function SettingsOverlay() {
   const setOverlay = useAppStore((state) => state.setOverlay);
   const theme = useAppStore((state) => state.theme);
   const setTheme = useAppStore((state) => state.setTheme);
+  const setView = useAppStore((state) => state.setView);
   const desktop = useAppStore((state) => state.desktop);
   const setWatching = useAppStore((state) => state.setWatching);
   const refreshDesktopProject = useAppStore((state) => state.refreshDesktopProject);
@@ -60,6 +61,18 @@ export function SettingsOverlay() {
         /* 版本读取失败时保留默认值 */
       });
   }, []);
+
+  const resetPreferences = () => {
+    setDensity('comfortable');
+    setMotion('full');
+    try {
+      localStorage.removeItem(DENSITY_KEY);
+      localStorage.removeItem(MOTION_KEY);
+    } catch {
+      /* 本地存储不可用时只重置当前会话 */
+    }
+    setView('overview');
+  };
 
   return (
     <div
@@ -207,9 +220,14 @@ export function SettingsOverlay() {
 
         <footer className="settings-foot">
           <span className="mono">Esc 关闭 · 设置只写入 localStorage</span>
-          <button className="btn primary" type="button" onClick={() => setOverlay('none')}>
-            完成
-          </button>
+          <div className="settings-foot-actions">
+            <button className="btn quiet" type="button" onClick={resetPreferences}>
+              重置外观与视图
+            </button>
+            <button className="btn primary" type="button" onClick={() => setOverlay('none')}>
+              完成
+            </button>
+          </div>
         </footer>
       </div>
     </div>

@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from 'react';
+import { Fragment, useEffect, useMemo, useState } from 'react';
+import { ruleRegistry } from '../core/registry';
 import type { WorkspaceView } from '../state/store';
 import { useAppStore } from '../state/store';
 
@@ -7,6 +8,7 @@ interface CommandItem {
   label: string;
   hint?: string;
   group: string;
+  keywords?: string;
   keepOverlay?: boolean;
   run: () => void;
 }
@@ -24,10 +26,16 @@ const VIEWS: { id: WorkspaceView; label: string }[] = [
   { id: 'launch', label: '发射台' },
 ];
 
+function normalize(value: string): string {
+  return value.trim().toLocaleLowerCase('zh-CN');
+}
+
 export function CommandPalette({ onClose }: Props) {
   const [active, setActive] = useState(0);
+  const [term, setTerm] = useState('');
   const files = useAppStore((state) => state.files);
   const findings = useAppStore((state) => state.findings);
+  const graph = useAppStore((state) => state.graph);
   const desktop = useAppStore((state) => state.desktop);
   const theme = useAppStore((state) => state.theme);
   const rulePreset = useAppStore((state) => state.rulePreset);
@@ -36,6 +44,7 @@ export function CommandPalette({ onClose }: Props) {
   const setTheme = useAppStore((state) => state.setTheme);
   const loadSample = useAppStore((state) => state.loadSample);
   const focusNode = useAppStore((state) => state.focusNode);
+  const focusPackage = useAppStore((state) => state.focusPackage);
   const focusFinding = useAppStore((state) => state.focusFinding);
   const setWatching = useAppStore((state) => state.setWatching);
   const refreshDesktopProject = useAppStore((state) => state.refreshDesktopProject);
@@ -55,7 +64,12 @@ export function CommandPalette({ onClose }: Props) {
     void captureHealth({ compare: true });
   };
 
-  const items = useMemo(() => {
+  const runItem = (item: CommandItem) => {
+    item.run();
+    if (!item.keepOverlay) onClose();
+  };
+
+  const commands = useMemo(() => {
     const list: CommandItem[] = [];
     if (hasProject) {
       for (const view of VIEWS) {
@@ -64,6 +78,7 @@ export function CommandPalette({ onClose }: Props) {
           label: view.label,
           hint: '切换视图',
           group: '视图',
+          keywords: view.id,
           run: () => setView(view.id),
         });
       }
@@ -74,6 +89,7 @@ export function CommandPalette({ onClose }: Props) {
         label: theme === 'gallery' ? '切换到暗室主题' : '切换到画廊主题',
         hint: theme === 'gallery' ? 'Darkroom' : 'Gallery',
         group: '外观',
+        keywords: 'theme dark light theme',
         run: () => setTheme(theme === 'gallery' ? 'darkroom' : 'gallery'),
       },
       {
@@ -95,7 +111,7 @@ export function CommandPalette({ onClose }: Props) {
       {
         id: 'rules',
         label: '打开规则与扩展',
-        hint: '规则集',
+        hint: '规则集 / 自定义规则包',
         group: '设置',
         keepOverlay: true,
         run: () => setOverlay('rules'),
@@ -159,39 +175,9 @@ export function CommandPalette({ onClose }: Props) {
         run: () => void loadSample('xss-coupling-lab'),
       },
     );
-    if (hasProject) {
-      for (const file of files.slice(0, 8)) {
-        list.push({
-          id: 'file-' + file.path,
-          label: file.path,
-          hint: '打开架构并定位',
-          group: '文件',
-          run: () => {
-            focusNode(file.path);
-            setView('architecture');
-          },
-        });
-      }
-      for (const finding of findings.slice(0, 8)) {
-        list.push({
-          id: 'finding-' + finding.id,
-          label: finding.title,
-          hint: finding.ruleId + ' · ' + finding.severity,
-          group: '缺陷',
-          run: () => {
-            focusFinding(finding.id, { keepTab: true });
-            setView('risks');
-          },
-        });
-      }
-    }
     return list;
   }, [
     desktop,
-    files,
-    findings,
-    focusFinding,
-    focusNode,
     hasProject,
     loadSample,
     refreshDesktopProject,
@@ -206,6 +192,105 @@ export function CommandPalette({ onClose }: Props) {
     captureHealth,
   ]);
 
+  const projectItems = useMemo(() => {
+    if (!hasProject) return [] as CommandItem[];
+    const list: CommandItem[] = [];
+    for (const file of files) {
+      list.push({
+        id: 'file-' + file.path,
+        label: file.path,
+        hint: '打开架构并定位',
+        group: '文件',
+        keywords: file.path,
+        run: () => {
+          focusNode(file.path);
+          setView('architecture');
+        },
+      });
+    }
+    for (const finding of findings) {
+      list.push({
+        id: 'finding-' + finding.id,
+        label: finding.title,
+        hint: finding.ruleId + ' · ' + finding.severity + ' · ' + finding.file,
+        group: '缺陷',
+        keywords: [finding.ruleId, finding.cwe, finding.file, finding.title].join(' '),
+        run: () => {
+          focusFinding(finding.id, { keepTab: true });
+          setView('risks');
+        },
+      });
+    }
+    for (const node of graph.nodes) {
+      if (node.kind !== 'package') continue;
+      list.push({
+        id: 'package-' + node.path,
+        label: node.path,
+        hint: '外部依赖 · 打开架构',
+        group: '模块',
+        keywords: node.path,
+        run: () => {
+          focusPackage(node.path);
+          setView('architecture');
+        },
+      });
+    }
+    for (const rule of ruleRegistry.list()) {
+      list.push({
+        id: 'rule-' + rule.id,
+        label: rule.id + ' · ' + rule.title,
+        hint: rule.category,
+        group: '规则',
+        keywords: [rule.id, rule.title, rule.category, rule.description].join(' '),
+        keepOverlay: true,
+        run: () => setOverlay('rules'),
+      });
+    }
+    return list;
+  }, [files, findings, focusFinding, focusNode, focusPackage, graph.nodes, hasProject, setOverlay, setView]);
+
+  const items = useMemo(() => {
+    const needle = normalize(term);
+    const topFiles = files.slice(0, 8).map<CommandItem>((file) => ({
+      id: 'file-' + file.path,
+      label: file.path,
+      hint: '打开架构并定位',
+      group: '文件',
+      run: () => {
+        focusNode(file.path);
+        setView('architecture');
+      },
+    }));
+    const topFindings = findings.slice(0, 8).map<CommandItem>((finding) => ({
+      id: 'finding-' + finding.id,
+      label: finding.title,
+      hint: finding.ruleId + ' · ' + finding.severity,
+      group: '缺陷',
+      run: () => {
+        focusFinding(finding.id, { keepTab: true });
+        setView('risks');
+      },
+    }));
+    const base = [
+      ...commands,
+      ...(hasProject && !needle ? topFiles : []),
+      ...(hasProject && !needle ? topFindings : []),
+      ...(needle ? projectItems : []),
+    ];
+    if (!needle) return base;
+    return base.filter((item) =>
+      normalize([item.label, item.hint ?? '', item.group, item.keywords ?? ''].join(' ')).includes(needle),
+    );
+  }, [commands, files, findings, focusFinding, focusNode, hasProject, projectItems, term]);
+
+  useEffect(() => {
+    setActive(0);
+  }, [term]);
+
+  useEffect(() => {
+    document.querySelector('.cmd-item.active')?.scrollIntoView({ block: 'nearest' });
+  }, [active]);
+
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'ArrowDown') {
@@ -217,10 +302,7 @@ export function CommandPalette({ onClose }: Props) {
       } else if (event.key === 'Enter') {
         event.preventDefault();
         const item = items[active];
-        if (item) {
-          item.run();
-          if (!item.keepOverlay) onClose();
-        }
+        if (item) runItem(item);
       } else if (event.key === 'Escape') {
         event.preventDefault();
         onClose();
@@ -243,32 +325,49 @@ export function CommandPalette({ onClose }: Props) {
       <div className="cmd-panel">
         <div className="cmd-head">
           <span className="cmd-mark mono">⌘K</span>
-          <span>命令面板</span>
+          <input
+            className="cmd-input"
+            value={term}
+            onChange={(event) => setTerm(event.target.value)}
+            placeholder="搜索文件、缺陷、规则或命令"
+            aria-label="搜索文件、缺陷、规则或命令"
+            autoFocus
+            autoComplete="off"
+            spellCheck={false}
+          />
           <span className="cmd-hint mono">{items.length} 项</span>
         </div>
         <div className="cmd-list" role="listbox">
+          {items.length === 0 && (
+            <div className="cmd-empty">
+              <b>没有匹配项</b>
+              <span>试试文件路径、规则 ID、CWE，或直接输入「设置」「导出」。</span>
+            </div>
+          )}
           {items.map((item, index) => (
-            <button
-              key={item.id}
-              className={index === active ? 'cmd-item active' : 'cmd-item'}
-              type="button"
-              role="option"
-              aria-selected={index === active}
-              onMouseEnter={() => setActive(index)}
-              onClick={() => {
-                item.run();
-                if (!item.keepOverlay) onClose();
-              }}
-            >
-              <span className="cmd-item-main">
-                <b>{item.label}</b>
-                {item.hint && <em>{item.hint}</em>}
-              </span>
-              <span className="cmd-item-group">{item.group}</span>
-            </button>
+            <Fragment key={item.id}>
+              {(index === 0 || items[index - 1].group !== item.group) && (
+                <div className="cmd-group-label">{item.group}</div>
+              )}
+              <button
+                className={index === active ? 'cmd-item active' : 'cmd-item'}
+                type="button"
+                role="option"
+                aria-selected={index === active}
+                onMouseEnter={() => setActive(index)}
+                onClick={() => runItem(item)}
+              >
+                <span className="cmd-item-main">
+                  <b>{item.label}</b>
+                  {item.hint && <em>{item.hint}</em>}
+                </span>
+                <span className="cmd-item-group">{item.group}</span>
+              </button>
+            </Fragment>
           ))}
         </div>
         <div className="cmd-foot">
+          <span>输入过滤</span>
           <span>↑↓ 选择</span>
           <span>Enter 执行</span>
           <span>Esc 关闭</span>

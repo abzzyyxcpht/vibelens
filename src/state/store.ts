@@ -190,6 +190,18 @@ function initialTheme(): ThemeId {
   }
 }
 
+const VIEW_IDS: WorkspaceView[] = ['overview', 'architecture', 'risks', 'repair', 'timeline', 'launch'];
+
+function initialView(): WorkspaceView {
+  try {
+    const value = localStorage.getItem('vibelens.view') as WorkspaceView | null;
+    if (value && VIEW_IDS.includes(value)) return value;
+  } catch {
+    /* 隐私模式下回到总览 */
+  }
+  return 'overview';
+}
+
 const EMPTY_GRAPH: ArchitectureGraph = {
   nodes: [],
   edges: [],
@@ -249,7 +261,7 @@ const INITIAL = {
   healthDismissed: false,
   overlay: 'none' as OverlayId,
   desktop: null as DesktopState | null,
-  view: 'overview' as WorkspaceView,
+  view: initialView(),
   theme: initialTheme(),
 };
 
@@ -358,7 +370,7 @@ export const useAppStore = create<AppState>()((set, get) => ({
         selectedFindingId: selectedFinding?.id ?? null,
         blast,
         tab: options.tab ?? 'defects',
-        view: 'overview',
+        view: initialView(),
       });
 
       void get().scanSupply();
@@ -858,6 +870,11 @@ export const useAppStore = create<AppState>()((set, get) => ({
 
   setView(view) {
     set({ view });
+    try {
+      localStorage.setItem('vibelens.view', view);
+    } catch {
+      /* 本地存储不可用时只保留当前会话 */
+    }
   },
 
   setTheme(theme) {

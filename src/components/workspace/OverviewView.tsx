@@ -91,7 +91,10 @@ export function OverviewView() {
         </div>
       </header>
 
-      <section className="readiness-band">
+      <section
+        className="readiness-band"
+        title="就绪分为五维加权：安全 30 / 供应链 20 / 部署 22 / 架构 14 / 视觉 14；存在安全或部署阻断时最高 64，供应链阻断时最高 74。"
+      >
         <div className={`readiness-dial ${verdictTone(readiness)}`}>
           <span className="view-kicker">READINESS</span>
           <div className="dial-number">
@@ -115,22 +118,43 @@ export function OverviewView() {
               </div>
             );
           })}
+          <p className="dimension-note mono">加权 · 安全30 · 供应链20 · 部署22 · 架构14 · 视觉14</p>
         </div>
 
         <div className="risk-matrix">
-          <button className="risk-cell blocker" type="button" onClick={() => setView('risks')}>
+          <button
+            className="risk-cell blocker"
+            type="button"
+            title="阻断：上线前必须清零；点击查看风险中心"
+            onClick={() => setView('risks')}
+          >
             <span>阻断 / BLOCKERS</span>
             <strong className="mono">{blockers}</strong>
           </button>
-          <button className="risk-cell warn" type="button" onClick={() => setView('risks')}>
+          <button
+            className="risk-cell warn"
+            type="button"
+            title="警示：建议修复，可能影响安全、稳定性或可维护性"
+            onClick={() => setView('risks')}
+          >
             <span>警示 / WARNINGS</span>
             <strong className="mono">{warnings}</strong>
           </button>
-          <button className="risk-cell" type="button" onClick={() => setView('architecture')}>
+          <button
+            className="risk-cell"
+            type="button"
+            title="循环依赖：改动会沿环回灌，建议先固定契约"
+            onClick={() => setView('architecture')}
+          >
             <span>循环 / CYCLES</span>
             <strong className="mono">{graph.cycleComponentCount}</strong>
           </button>
-          <button className="risk-cell" type="button" onClick={() => setView('risks')}>
+          <button
+            className="risk-cell"
+            type="button"
+            title="风险包：供应链核验发现已知漏洞或维护风险的外部依赖"
+            onClick={() => setView('risks')}
+          >
             <span>风险包 / PACKAGES</span>
             <strong className="mono">{riskyPackages.length}</strong>
           </button>
@@ -152,6 +176,8 @@ export function OverviewView() {
                   <button
                     type="button"
                     className="focus-row"
+                    title={`${finding.title}
+${finding.file}:${finding.line}`}
                     onClick={() => {
                       focusFinding(finding.id, { keepTab: true });
                       setView('risks');
@@ -199,6 +225,7 @@ export function OverviewView() {
                     key={layer}
                     className={`arch-row layer-${layer}`}
                     type="button"
+                    title={`${LAYER_LABEL[layer]}：${stats.files} 个文件，${stats.edges} 条依赖边`}
                     onClick={() => setView('architecture')}
                   >
                     <span className="arch-name">{LAYER_LABEL[layer]}</span>

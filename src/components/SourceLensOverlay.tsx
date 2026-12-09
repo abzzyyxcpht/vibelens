@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { LAYER_LABEL, SEVERITY_LABEL } from '../core/types';
 import { useAppStore } from '../state/store';
+import { CopyButton } from './CopyButton';
 import { OverlayShell } from './OverlayShell';
 
 const MAX_LINES = 2000;
@@ -96,6 +97,7 @@ export function SourceLensOverlay() {
               <span>{parsedFile ? parsedFile.loc : lines.length} 行</span>
               <span>{parsedFile ? parsedFile.imports.length : 0} 导入</span>
               <span>{fileFindings.length} 缺陷</span>
+              <CopyButton value={path ?? ''} label="复制路径" title="复制完整文件路径" />
             </div>
             <div className="source-code">
               {visible.map((text, index) => {
