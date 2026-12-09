@@ -59,6 +59,35 @@ export function OverviewView() {
           ? '离线兜底'
           : '待核验';
 
+  const nextStep =
+    blockers > 0
+      ? {
+          title: `先处理 ${blockers} 个阻断`,
+          body: '阻断会限制上线就绪分。勾选后生成最小修改契约，再回到发射台复检。',
+          label: '进入风险中心',
+          run: () => setView('risks'),
+        }
+      : warnings > 0
+        ? {
+            title: `还有 ${warnings} 个警示可收敛`,
+            body: '警示不一定阻断上线，但会放大后续改动风险；优先处理安全与部署相关项。',
+            label: '查看警示',
+            run: () => setView('risks'),
+          }
+        : readiness !== null && readiness >= 90
+          ? {
+              title: '执行一次发射台检查',
+              body: '当前就绪分已达到阈值；用七项真实检查确认可以上线。',
+              label: '打开发射台',
+              run: () => setView('launch'),
+            }
+          : {
+              title: '执行一次完整复检',
+              body: '重新扫描规则与供应链，建立新的健康快照后再做上线判断。',
+              label: '打开发射台',
+              run: () => setView('launch'),
+            };
+
   return (
     <div className="overview">
       <header className="page-head">
@@ -206,6 +235,19 @@ ${finding.file}:${finding.line}`}
               {supplyStats ? `${supplyStats.cached} 缓存 / ${supplyStats.network} 网络` : '等待核验'}
             </span>
           </footer>
+          <div className="next-step">
+            <span className="next-label mono">NEXT</span>
+            <div className="next-copy">
+              <b>{nextStep.title}</b>
+              <span>{nextStep.body}</span>
+            </div>
+            <button className="btn primary" type="button" onClick={nextStep.run}>
+              {nextStep.label}
+              <span className="btn-arrow" aria-hidden="true">
+                →
+              </span>
+            </button>
+          </div>
         </section>
 
         <aside className="overview-side">
