@@ -7,6 +7,11 @@ dist
 !.env.example
 node_modules/.cache
 .screenshots/
+.playwright-mcp/
 .mimosa/
 .trae-html-share-packages/
 release/
+
+# Python 校验脚本的缓存
+__pycache__/
+*.pyc

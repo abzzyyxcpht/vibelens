@@ -8,15 +8,15 @@
 
 Layer 0（架构透视、规则审计、冲击波、契约编译、健康护照、蓝图导出）零 Key、零付费、断网可用；语义深诊为可选增强，Key 只存在于服务端。
 
-![码镜 VibeLens 光学落地页](docs/screenshots/landing.png)
+![码镜 VibeLens 光学落地页](docs/screenshots/flagship-delivery/landing.png)
 
 <p align="center">
-  <img src="docs/screenshots/overview.png" width="49%" alt="项目驾驶舱总览" />
-  <img src="docs/screenshots/architecture.png" width="49%" alt="架构画布与可调分栏" />
-  <img src="docs/screenshots/source-lens.png" width="49%" alt="源码显微镜" />
-  <img src="docs/screenshots/settings.png" width="49%" alt="设置与外观" />
-  <img src="docs/screenshots/darkroom.png" width="49%" alt="Darkroom 深色主题" />
-  <img src="docs/screenshots/command-palette.png" width="49%" alt="命令面板" />
+  <img src="docs/screenshots/flagship-delivery/overview.png" width="49%" alt="项目驾驶舱总览" />
+  <img src="docs/screenshots/flagship-delivery/architecture.png" width="49%" alt="架构画布与可调分栏" />
+  <img src="docs/screenshots/flagship-delivery/source-reader-dark.png" width="49%" alt="源码显微镜" />
+  <img src="docs/screenshots/flagship-delivery/settings.png" width="49%" alt="设置与外观" />
+  <img src="docs/screenshots/flagship-delivery/overview-dark.png" width="49%" alt="Darkroom 深色主题" />
+  <img src="docs/screenshots/flagship-delivery/commands.png" width="49%" alt="命令面板" />
 </p>
 
 ## 本地运行
@@ -35,8 +35,8 @@ npm run preview
 
 ## Windows 桌面版
 
-- 免安装版：`release/VibeLens-0.1.0-portable.exe`（约 106 MB，双击即用）；根目录 `启动码镜桌面版.cmd` 可一键拉起。
-- 安装版：`release/VibeLens-0.1.0-setup.exe`（约 117 MB，按用户安装、可选目录）。
+- 免安装版可直接双击 `release/VibeLens-0.2.0-portable.exe`，也可运行根目录的 `启动码镜桌面版.cmd`。
+- 安装版 `release/VibeLens-0.2.0-setup.exe` 支持按用户安装和选择安装目录。
 - 源码运行：`npm run desktop`；重新打包：`npm run desktop:pack` / `npm run desktop:installer`。
 - 桌面能力：原生目录选择即绑定；递归文件监听（360ms 去抖）后增量重解析，只重算变更文件；暂停 / 恢复监听；修复契约可预览、覆盖或合并写入项目 `.trae/` 目录。
 - 标题栏与窗口：一体化 60px 标题栏，品牌 / 项目面包屑 / 命令与操作 / 窗口键分区；46×32px 原生风格最小化、最大化、关闭按钮，最大化时切换还原图标，双击空白标题栏最大化或还原，拖拽区与 `no-drag` 控件分离。
@@ -56,7 +56,7 @@ npm run preview
 - 大仓库：文件数 > 35 默认「风险子图」，工具栏可切「全量蓝图」；子图 = 风险文件 + 高耦合核心 + 入口 + 1 跳邻接，最多 48 个文件，确定性裁剪。
 - 规则：五类注册表；预设「全栈默认 / 交卷 10 秒核验 / 仅安全」；支持导入 `vibelens.rulepack/1` 自定义规则包（单包 ≤50 条，声明式正则）；WCAG 2.2 AA 对比度按真实颜色与相对亮度计算。
 - 闭环：缺陷抽屉显示「修复预演」（勾选后预计就绪分与清零阻断数）；契约页为高频确定性缺陷生成最小修改 Diff；外部 HTTP 端点提供「现场探测可达性」（仅点击触发，展示状态码 / 耗时 / CORS 结论）。
-- 驾驶舱：左侧固定导航分为总览 / 架构 / 风险 / 修复 / 时间 / 发射六站；总览汇总就绪分、五维评分、风险计数、优先缺陷、图层分布、变更与启动检查；风险中心与修复工作室为全宽工作区；源码显微镜按行号展示真实源码、风险行与修复建议。
+- 工作区导航包括总览、架构、风险、源码、修复、时间机器和发射台。通过全局命令面板可打开文件原文、定位架构模块或查阅具体规则。
 - 时间机器：每次扫描写入健康快照（IndexedDB，去重、上限 60 条），可选任意两次快照对比就绪分、阻断、风险包与图层变化。
 - 发射台：七项上线检查（安全 / 供应链 / 部署 / 架构 / 视觉 / 移动端 / 功能）按真实规则结果显示通过、风险或未检查，不伪造通过状态。
 - 桌面实时哨兵：绑定本地项目后监听文件变化，顶栏显示「监听中 / 已暂停」；变更只重解析受影响文件并保留当前选择。
@@ -70,7 +70,7 @@ npm run preview
 
 ## 语义深诊部署（可选）
 
-前端只调用同源 `/api/deep-audit`，不会读取或回显 Key。服务端把 Key 通过环境变量注入，并按 AST 预切片（≤16000 字符）转发到 OpenAI 兼容接口。
+前端只调用同源 `/api/deep-audit`，不会读取或回显 Key。服务端把 Key 通过环境变量注入，并转发由本机生成的结构元数据摘要至 OpenAI 兼容接口。
 
 服务端变量：
 
@@ -103,17 +103,23 @@ DEEP_AUDIT_MODEL=deepseek-chat
 
 ## 视觉与交互
 
-- 视觉方向「光学编辑部 / Optical Editorial」：暖纸 `#F1F0EA`、墨黑 `#121418`、钴蓝 `#2149D8`、铜色校准标记；用编辑式大标题、开放分栏与精密刻度替代通用白卡片仪表盘。
-- 品牌标记「半镜 · 半光圈」：右侧实心镜面承载结构，左侧光圈叶片承载洞察，钴蓝焦点是全系统唯一高饱和强调色。矢量源文件在 [public/brand](public/brand)，完整规范见 [品牌板](docs/brand/brand-board.png)；三个方向的探索见 [方向板](docs/brand/logo-directions.png) 与 [融合稿](docs/brand/logo-refinements.png)。
-- 落地页是完整产品页：版本条、光学图纸、实时检查样张、三个问题、60 秒闭环与真实样本；所有数字与预览均来自内置真实样本。
-- 驾驶舱：就绪分横带 + 五维刻度 + 风险矩阵；焦点队列用编辑式列表，架构、变更、发射合并为右侧仪器读数，减少卡片套卡片。
-- 工作台：白色画布 + 白色抽屉，1px 仪器边框、轻阴影；画布保留四层拓扑、冲击波与源码显微镜。
-- 排版：正文 14px / 行高 1.62，页面标题 38px，区块标题 28px，元信息不低于 10px，路径 / 行号 / 版本 / 风险编号统一等宽与 tabular-nums；系统字体优先（Segoe UI Variable / SF / MiSans / Microsoft YaHei），不依赖外链字体。
+- 视觉方向 「镜台」：暖纸 `#F4F3EE`、墨黑 `#15171A`、钴蓝 `#1F4AE0`、铜色校准标记；浅色仪器外壳 + 深石墨观察窗，用编辑式大标题、开放分栏与精密刻度替代通用白卡片仪表盘。
+- 品牌标记「折光界面」：镜筒环 + 45° 折光界面 + 钴蓝焦点；实心的一半代表被照亮的代码结构，留白的一半代表尚未被看见的部分，蓝色焦点是修改锚点。单色版本同样成立，16px 仍可识别。矢量源文件在 [public/brand](public/brand)，完整规范见 [品牌板](docs/brand/brand-board.svg)。
+- 首页提供本地文件夹与 ZIP 导入、三个可运行的样本和最近项目。品牌镜组使用本地矢量图形。
+- 总览将五维就绪度与首要风险并列，展示排序证据、修复范围和风险分布。风险中心提供按文件分组的队列，可从同一条发现进入源码或架构。[风险中心实图](docs/screenshots/flagship-delivery/risk-inbox.png)
+- 根因簇：把同一文件、同一规则族、同一 SCC、影响面重叠（Blast Radius Jaccard ≥ 0.5）的风险聚合，提示「这是同一根因，不要逐条打补丁」；点击簇内第一条风险直接进入证据详情。
+- 工作台：浅色工具条与抽屉 + 恒定深石墨架构观察窗；节点、依赖边、SCC 与冲击波在深色窗内保持高对比，1px 仪器边框与轻阴影只用于真正的浮层。
+- 架构推演沙盘：在架构页选择文件节点后，可模拟「移除模块 / 隔离文件 / 调整层级 / 断开依赖」，基于真实图谱计算受影响文件、断裂导入、环分量变化与风险传播路径；结果带「模拟推演」标记，不写回健康分、扫描结果或历史快照（见 [截图](docs/screenshots/simulation.png)）。
+- 修复工作台并排呈现契约原文和修改边界，导出前执行七项质量检查。再次导入同项目后可检查风险变化、冻结文件和复检证据。[修复工作台实图](docs/screenshots/flagship-delivery/repair.png)
+- 排版：自托管 Geist / Geist Mono（SIL OFL 1.1，构建期哈希），中文回退 Noto Sans SC / MiSans / PingFang / Microsoft YaHei；正文 13.5px / 行高 1.6，工作区标题 32px，路径 / 行号 / 版本 / 风险编号统一等宽与 tabular-nums。
+- 信息减法：删除装饰性英文栏目名、重复的中英文标签、导航与架构层编号、落地页 VOL/EDITION 与无意义序号；分区标签统一为中文短标签，状态栏从 9 格收为 5 格 + 「详情」浮层，设置入口收进左侧导航底部。
 - 双主题：Gallery 暖纸浅色与 Darkroom 低照度深色，顶栏或设置切换并记忆；设置页支持完整 / 精简动效与舒适 / 紧凑密度，并可一键重置外观与视图。
+- 设置：按「外观 / 字体与显示 / 工作区 / 分析与隐私 / 快捷键 / 关于」分类；代码字号可切换 12 / 13 / 14px，只影响源码显微镜、Diff 与契约预览；隐私页逐项标明离线可用、需要网络或可选 AI 增强。
 - 图标与控件：导航、窗口按钮、主题、复制、关闭均使用同一线宽的 SVG；窗口按钮采用 46×32px、无外框、关闭键红色悬停的原生 Windows 布局，最大化状态会切换为还原图标。
 - 交互：`Ctrl/Cmd + K` 命令面板支持按文件路径、缺陷、模块、规则 ID、CWE 与命令名称搜索；结果分组、方向键选择、Enter 执行、Esc 关闭。可拖拽架构分栏（340–640px，方向键可调，双击复位）、源码行号高亮与一键复制修复上下文；支持 `R` 重置画布、`1 / 2 / 3` 切换样本、`Esc` 关闭浮层。
-- 便利性：记住上次工作区；缺陷路径与行号可一键复制；健康分下方直接展示五维权重与阻断封顶规则；风险等级、循环、风险包、架构层均有通俗解释；设置页可重置偏好。
-- 响应式：1920 / 1440 / 1280 / 375 四档实测无横向溢出；≤820px 切换单列、横向导航与底部面板切换器，架构节点自动压缩到 64px 列宽。
+- 便利性：记住上次工作区；缺陷路径与行号可一键复制；健康分下方直接展示五维权重与阻断封顶规则；风险等级、循环、风险包、架构层均有通俗解释；风险详情、时间机器与修复工作室都有真实数据驱动的空状态，不做空白面板。
+- 响应式：1920 / 1440 / 1280 / 375 四档实测无横向溢出；超宽屏内容收束到 1600px，1280×720 自动收紧镜片与标题高度；≤820px 切换单列、横向导航与底部面板切换器，375px 架构图四层全图可见、修复流水线纵向排列。
+- 自检：`npm run audit:self` 以 41 条规则扫描 `src/`，当前 0 阻断、0 警告、就绪分 100。
 
 ## 已知边界
 
@@ -125,4 +131,6 @@ DEEP_AUDIT_MODEL=deepseek-chat
 
 ## 隐私
 
-用户源码只在浏览器内解析，不上传到任何端点；GitHub 接入仅读取公开仓库；供应链只发送包名与版本；语义深诊只发送 AST 预切片与脱敏后的字面量占位。
+用户源码只在浏览器内解析，不上传到任何端点；GitHub 接入仅读取公开仓库；供应链只发送包名与版本；手动启动语义深诊时，仅发送项目名、文件路径、层级统计、调用类型与规则位置，源码、代码摘录和字面量留在本机。
+
+[旗舰工作空间的交互、截图与验收记录](docs/flagship-workspace.md)

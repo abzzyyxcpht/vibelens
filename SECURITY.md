@@ -12,9 +12,9 @@
 ## Network boundaries
 
 - User source code is parsed in the browser and is never uploaded.
-- The only third-party endpoints are GitHub's public API, OSV.dev, deps.dev and the npm Registry.
+- Public repository import reads GitHub on request. Supply-chain checks send package coordinates to OSV.dev, deps.dev and the npm Registry. The optional endpoint probe contacts the selected endpoint when explicitly run.
 - GitHub ingestion accepts only `https` and the official `api.github.com` / `raw.githubusercontent.com` hosts; repository names and refs are validated before any request.
-- The optional semantic audit proxy is same-origin and reads its key from the server environment.
+- The optional semantic audit proxy is same-origin and reads its key from the server environment. A user-initiated audit forwards project and path names, topology counts, call types and rule locations to the configured model provider. Source text, excerpts, literals and free-text rule details stay on the client. Model recommendations are identified separately and excluded from baseline health snapshots.
 
 ## Reporting
 

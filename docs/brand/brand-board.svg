@@ -1,106 +1,206 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 980" width="1600" height="980">
-  <rect width="1600" height="980" fill="#F1F0EA"/>
-  <g fill="#6E7178" font-family="Cascadia Code, Consolas, monospace" font-size="11" letter-spacing="3">
-    <text x="80" y="66">VIBELENS® / OPTICAL EDITORIAL</text>
-    <text x="1320" y="66" text-anchor="end">BRAND SYSTEM · 2026</text>
-  </g>
-  <line x1="80" y1="86" x2="1520" y2="86" stroke="#C9C5B9"/>
-  <text x="80" y="168" fill="#121418" font-family="Segoe UI, MiSans, Microsoft YaHei, sans-serif" font-size="54" font-weight="700" letter-spacing="-2">半镜 · 半光圈</text>
-  <text x="82" y="200" fill="#6E7178" font-family="Segoe UI, MiSans, Microsoft YaHei, sans-serif" font-size="17">透镜的理性，代码的结构，洞察的焦点。</text>
+﻿<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1020" width="1600" height="1020" role="img" aria-label="码镜 VibeLens 品牌系统 v5">
+  <title>码镜 VibeLens · Brand System v5「折光 Refraction」</title>
 
-  <g transform="translate(80 260)">
-    <rect width="470" height="470" fill="#FAF9F6" stroke="#E0DDD3"/>
-    <g stroke="#E0DDD3">
-      <line x1="0" y1="235" x2="470" y2="235"/>
-      <line x1="235" y1="0" x2="235" y2="470"/>
-      <circle cx="235" cy="235" r="196" fill="none" stroke="#C9C5B9" stroke-dasharray="2 8"/>
+  <!-- 纸底 -->
+  <rect width="1600" height="1020" fill="#F2F1EC" />
+
+  <!-- 顶栏 -->
+  <g transform="translate(72 64)">
+    <g fill="none">
+      <circle cx="24" cy="24" r="19.5" stroke="#14161A" stroke-width="1.5" />
+      <path d="M21.78 12.98A11.25 11.25 0 1 0 35.03 26.22A9.38 9.38 0 1 1 21.78 12.98Z" fill="#14161A" />
+      <path d="M28.13 16.35 31.65 19.88 28.13 23.4 24.6 19.88Z" fill="#1F4AE0" />
+      <path d="M4.5 24h3.75M24 43.5v-3.75" stroke="#14161A" stroke-width="1.5" stroke-linecap="round" />
     </g>
-    <g transform="translate(235 235) scale(6.2) translate(-32 -32)" fill="none">
-      <circle cx="32" cy="32" r="25" stroke="#121418" stroke-width="2"/>
-      <path d="M32 7a25 25 0 0 1 0 50Z" fill="#121418"/>
-      <path d="M32 7 40.5 29.5M9.5 18 28 25M9.5 46 28 39M32 57 25 35" stroke="#121418" stroke-width="2.6"/>
-      <circle cx="44" cy="18" r="3" fill="#2149D8"/>
-    </g>
-    <g fill="#6E7178" font-family="Cascadia Code, Consolas, monospace" font-size="8" letter-spacing="1.6">
-      <text x="16" y="24">PRIMARY MARK / 01</text>
-      <text x="454" y="454" text-anchor="end">FOCUS DOT · COBALT 2149D8</text>
-    </g>
+    <text x="64" y="22" font-family="'Segoe UI Variable Display','Segoe UI',Arial,sans-serif" font-size="20" font-weight="700" fill="#14161A">码镜 VibeLens</text>
+    <text x="64" y="40" font-family="'Cascadia Code',Consolas,monospace" font-size="10" letter-spacing="2.4" fill="#63676F">BRAND SYSTEM V5 · REFRACTION</text>
+    <text x="1456" y="22" text-anchor="end" font-family="'Cascadia Code',Consolas,monospace" font-size="10" letter-spacing="2.4" fill="#63676F">VOL. 01 · 2026</text>
+    <line x1="0" y1="64" x2="1456" y2="64" stroke="#E2DFD6" />
   </g>
 
-  <g transform="translate(620 260)">
-    <rect width="900" height="190" fill="#FAF9F6" stroke="#E0DDD3"/>
-    <g transform="translate(46 32)">
-      <g transform="scale(1.45)" fill="none">
-        <circle cx="32" cy="32" r="25" stroke="#121418" stroke-width="2"/>
-        <path d="M32 7a25 25 0 0 1 0 50Z" fill="#121418"/>
-        <path d="M32 7 40.5 29.5M9.5 18 28 25M9.5 46 28 39M32 57 25 35" stroke="#121418" stroke-width="2.6"/>
-        <circle cx="44" cy="18" r="3" fill="#2149D8"/>
+  <!-- 01 构成 -->
+  <g transform="translate(72 168)">
+    <text font-family="'Cascadia Code',Consolas,monospace" font-size="10" letter-spacing="2.4" fill="#8A451B">01 / CONSTRUCTION</text>
+    <text y="26" font-family="'Segoe UI Variable Display','Segoe UI',Arial,sans-serif" font-size="18" font-weight="660" fill="#14161A">折光界面：镜筒环 + 45° 折光界面 + 钴蓝焦点</text>
+
+    <g transform="translate(0 56)">
+      <rect width="420" height="420" fill="#FBFAF7" stroke="#E2DFD6" />
+      <!-- 网格 -->
+      <g stroke="#E2DFD6" stroke-width="1">
+        <path d="M52.5 0v420M105 0v420M157.5 0v420M210 0v420M262.5 0v420M315 0v420M367.5 0v420" />
+        <path d="M0 52.5h420M0 105h420M0 157.5h420M0 210h420M0 262.5h420M0 315h420M0 367.5h420" />
       </g>
-      <text x="130" y="76" fill="#121418" font-family="Segoe UI, MiSans, Microsoft YaHei, sans-serif" font-size="46" font-weight="700" letter-spacing="1">码镜</text>
-      <text x="133" y="104" fill="#6E7178" font-family="Cascadia Code, Consolas, monospace" font-size="12" letter-spacing="8">VIBELENS</text>
-    </g>
-    <text x="854" y="170" text-anchor="end" fill="#6E7178" font-family="Cascadia Code, Consolas, monospace" font-size="8" letter-spacing="1.6">LOCKUP / LIGHT</text>
-  </g>
-
-  <g transform="translate(620 480)">
-    <rect width="900" height="190" fill="#121418"/>
-    <g transform="translate(46 32)">
-      <g transform="scale(1.45)" fill="none">
-        <circle cx="32" cy="32" r="25" stroke="#F0EFE9" stroke-width="2"/>
-        <path d="M32 7a25 25 0 0 1 0 50Z" fill="#F0EFE9"/>
-        <path d="M32 7 40.5 29.5M9.5 18 28 25M9.5 46 28 39M32 57 25 35" stroke="#F0EFE9" stroke-width="2.6"/>
-        <circle cx="44" cy="18" r="3" fill="#6C8CFF"/>
+      <!-- 构造圆 -->
+      <g fill="none" stroke="#A85D2A" stroke-width="1" stroke-dasharray="3 3">
+        <circle cx="210" cy="210" r="170.6" />
+        <circle cx="210" cy="210" r="98.4" />
+        <circle cx="246.1" cy="173.9" r="82" />
       </g>
-      <text x="130" y="76" fill="#F0EFE9" font-family="Segoe UI, MiSans, Microsoft YaHei, sans-serif" font-size="46" font-weight="700" letter-spacing="1">码镜</text>
-      <text x="133" y="104" fill="#8A8D95" font-family="Cascadia Code, Consolas, monospace" font-size="12" letter-spacing="8">VIBELENS</text>
-    </g>
-    <text x="854" y="170" text-anchor="end" fill="#8A8D95" font-family="Cascadia Code, Consolas, monospace" font-size="8" letter-spacing="1.6">LOCKUP / DARK</text>
-  </g>
+      <!-- 标记本体：64 网格放大 6.5625 倍 -->
+      <g transform="translate(0 0) scale(6.5625)" fill="none">
+        <circle cx="32" cy="32" r="26" stroke="#14161A" stroke-width="2" />
+        <path d="M18.4 45.6 L45.6 18.4 A26 26 0 0 0 18.4 45.6 Z" fill="#14161A" />
+        <path d="M32 26.5 37.5 32 32 37.5 26.5 32Z" fill="#1F4AE0" />
 
-  <g transform="translate(620 700)">
-    <text x="0" y="14" fill="#6E7178" font-family="Cascadia Code, Consolas, monospace" font-size="9" letter-spacing="2">APP ICON</text>
-    <g transform="translate(0 34)">
-      <rect width="120" height="120" rx="26" fill="#121418"/>
-      <g transform="translate(15 15) scale(1.4)" fill="none">
-        <circle cx="32" cy="32" r="25" stroke="#F0EFE9" stroke-width="2"/>
-        <path d="M32 7a25 25 0 0 1 0 50Z" fill="#F0EFE9"/>
-        <path d="M32 7 40.5 29.5M9.5 18 28 25M9.5 46 28 39M32 57 25 35" stroke="#F0EFE9" stroke-width="2.6"/>
-        <circle cx="44" cy="18" r="3" fill="#4C6FFF"/>
+      </g>
+      <!-- 标注 -->
+      <g font-family="'Cascadia Code',Consolas,monospace" font-size="9" fill="#63676F">
+        <text x="392" y="30" text-anchor="end">R 26 · 镜筒</text>
+        <text x="392" y="396" text-anchor="end">R 26 · 45° 折光界面</text>
+        <text x="18" y="396">焦点 4.7 · 钴蓝</text>
       </g>
     </g>
-    <g transform="translate(168 0)">
-      <text x="0" y="14" fill="#6E7178" font-family="Cascadia Code, Consolas, monospace" font-size="9" letter-spacing="2">FAVICON</text>
-      <g transform="translate(0 34)">
-        <rect width="120" height="120" rx="26" fill="#121418"/>
-        <g transform="translate(15 15) scale(1.4)" fill="none">
-          <circle cx="32" cy="32" r="25" stroke="#F0EFE9" stroke-width="2"/>
-          <path d="M32 7a25 25 0 0 1 0 50Z" fill="#F0EFE9"/>
-          <path d="M32 7 40.5 29.5M9.5 18 28 25M9.5 46 28 39M32 57 25 35" stroke="#F0EFE9" stroke-width="2.6"/>
-          <circle cx="44" cy="18" r="3" fill="#4C6FFF"/>
+
+    <g transform="translate(456 56)" font-family="'Segoe UI',Arial,sans-serif" font-size="13" fill="#474B54">
+      <text y="14" font-weight="600" fill="#14161A">设计理念</text>
+      <text y="44">镜筒环代表镜片与光学仪器；两个偏心圆相减得到的</text>
+      <text y="66">折光界面把镜片分成实心与留白两半，象征「把代码结构折射成可读的</text>
+      <text y="88">像」；悬在开口处的钴蓝菱形既是光学焦点，也是代</text>
+      <text y="110">码节点；界面上的钴蓝焦点是修改锚点，也是光学焦点。</text>
+      <text y="152" font-weight="600" fill="#14161A">为什么不是括号 + 放大镜</text>
+      <text y="182">括号与放大镜是「代码」与「搜索」的直接图示，组合</text>
+      <text y="204">后失去品牌辨识度。折光镜用一次光学事件（折射）</text>
+      <text y="226">表达产品本质：把不可见的依赖结构变成可读的像。</text>
+      <text y="268" font-weight="600" fill="#14161A">可缩放性</text>
+      <text y="298">16px 下仍保留「环 + 界面 + 焦点」三段明暗关系；单</text>
+      <text y="320">色版本（currentColor）成立，只有焦点保留钴蓝。</text>
+    </g>
+  </g>
+
+  <!-- 02 变体 -->
+  <g transform="translate(72 660)">
+    <text font-family="'Cascadia Code',Consolas,monospace" font-size="10" letter-spacing="2.4" fill="#8A451B">02 / VARIANTS</text>
+    <text y="26" font-family="'Segoe UI Variable Display','Segoe UI',Arial,sans-serif" font-size="18" font-weight="660" fill="#14161A">浅色 / 深色 / 单色 / 应用图标 / 16px</text>
+
+    <g transform="translate(0 48)">
+      <!-- 浅色 -->
+      <rect width="180" height="140" fill="#FBFAF7" stroke="#E2DFD6" />
+      <g transform="translate(52 34) scale(1.1875)" fill="none">
+        <circle cx="32" cy="32" r="26" stroke="#14161A" stroke-width="2" />
+        <path d="M18.4 45.6 L45.6 18.4 A26 26 0 0 0 18.4 45.6 Z" fill="#14161A" />
+        <path d="M32 26.5 37.5 32 32 37.5 26.5 32Z" fill="#1F4AE0" />
+
+      </g>
+      <text x="12" y="128" font-family="'Cascadia Code',Consolas,monospace" font-size="9" fill="#63676F">LIGHT · mark-ink</text>
+
+      <!-- 深色 -->
+      <g transform="translate(200 0)">
+        <rect width="180" height="140" fill="#0C0E11" />
+        <g transform="translate(52 34) scale(1.1875)" fill="none">
+          <circle cx="32" cy="32" r="26" stroke="#F0EFE9" stroke-width="2" />
+          <path d="M18.4 45.6 L45.6 18.4 A26 26 0 0 0 18.4 45.6 Z" fill="#F0EFE9" />
+          <path d="M32 26.5 37.5 32 32 37.5 26.5 32Z" fill="#7C9BFF" />
+
         </g>
+        <text x="12" y="128" font-family="'Cascadia Code',Consolas,monospace" font-size="9" fill="#8D9098">DARK · mark-ivory</text>
       </g>
-    </g>
-    <g transform="translate(336 34)">
-      <text x="0" y="24" fill="#121418" font-family="Segoe UI, MiSans, Microsoft YaHei, sans-serif" font-size="15" font-weight="600">一个圆，两种状态。</text>
-      <text x="0" y="50" fill="#6E7178" font-family="Segoe UI, MiSans, Microsoft YaHei, sans-serif" font-size="12">实心半镜承载结构，左侧光圈叶片承载洞察；</text>
-      <text x="0" y="70" fill="#6E7178" font-family="Segoe UI, MiSans, Microsoft YaHei, sans-serif" font-size="12">钴蓝焦点是全系统唯一的高饱和强调色。</text>
-      <text x="0" y="102" fill="#A85D2A" font-family="Cascadia Code, Consolas, monospace" font-size="9" letter-spacing="1.4">CODE / LENS / INSIGHT</text>
+
+      <!-- 单色 -->
+      <g transform="translate(400 0)">
+        <rect width="180" height="140" fill="#F2F1EC" stroke="#E2DFD6" />
+        <g transform="translate(52 34) scale(1.1875)" fill="none">
+          <circle cx="32" cy="32" r="26" stroke="#14161A" stroke-width="2" />
+          <path d="M18.4 45.6 L45.6 18.4 A26 26 0 0 0 18.4 45.6 Z" fill="#14161A" />
+          <path d="M32 26.5 37.5 32 32 37.5 26.5 32Z" fill="#14161A" />
+
+        </g>
+        <text x="12" y="128" font-family="'Cascadia Code',Consolas,monospace" font-size="9" fill="#63676F">MONO · currentColor</text>
+      </g>
+
+      <!-- 应用图标 -->
+      <g transform="translate(600 0)">
+        <rect width="180" height="140" fill="#FBFAF7" stroke="#E2DFD6" />
+        <rect x="52" y="26" width="76" height="76" rx="17" fill="#14161A" />
+        <g transform="translate(64.5 38.5) scale(0.8)" fill="none">
+          <circle cx="32" cy="32" r="26" stroke="#F0EFE9" stroke-width="2" />
+          <path d="M18.4 45.6 L45.6 18.4 A26 26 0 0 0 18.4 45.6 Z" fill="#F0EFE9" />
+          <path d="M32 26.5 37.5 32 32 37.5 26.5 32Z" fill="#7C9BFF" />
+
+        </g>
+        <text x="12" y="128" font-family="'Cascadia Code',Consolas,monospace" font-size="9" fill="#63676F">APP ICON · 512 / 192 / maskable</text>
+      </g>
+
+      <!-- 小尺寸 -->
+      <g transform="translate(800 0)">
+        <rect width="180" height="140" fill="#FBFAF7" stroke="#E2DFD6" />
+        <g transform="translate(30 44) scale(0.75)" fill="none">
+          <circle cx="32" cy="32" r="26" stroke="#14161A" stroke-width="2" />
+          <path d="M18.4 45.6 L45.6 18.4 A26 26 0 0 0 18.4 45.6 Z" fill="#14161A" />
+          <path d="M32 26.5 37.5 32 32 37.5 26.5 32Z" fill="#1F4AE0" />
+
+        </g>
+        <g transform="translate(110 56) scale(0.375)" fill="none">
+          <circle cx="32" cy="32" r="26" stroke="#14161A" stroke-width="2" />
+          <path d="M18.4 45.6 L45.6 18.4 A26 26 0 0 0 18.4 45.6 Z" fill="#14161A" />
+          <path d="M32 26.5 37.5 32 32 37.5 26.5 32Z" fill="#1F4AE0" />
+
+        </g>
+        <text x="12" y="128" font-family="'Cascadia Code',Consolas,monospace" font-size="9" fill="#63676F">48px · 24px · favicon</text>
+      </g>
+
+      <!-- 字标 -->
+      <g transform="translate(1000 0)">
+        <rect width="456" height="140" fill="#FBFAF7" stroke="#E2DFD6" />
+        <g transform="translate(24 44) scale(0.8125)" fill="none">
+          <circle cx="32" cy="32" r="26" stroke="#14161A" stroke-width="2" />
+          <path d="M18.4 45.6 L45.6 18.4 A26 26 0 0 0 18.4 45.6 Z" fill="#14161A" />
+          <path d="M32 26.5 37.5 32 32 37.5 26.5 32Z" fill="#1F4AE0" />
+
+        </g>
+        <text x="92" y="76" font-family="'Segoe UI Variable Display','Segoe UI',Arial,sans-serif" font-size="30" font-weight="700" letter-spacing="-0.8" fill="#14161A">VibeLens</text>
+        <text x="93" y="96" font-family="'Cascadia Code',Consolas,monospace" font-size="9.5" letter-spacing="3" fill="#63676F">CODE LENS</text>
+        <text x="12" y="128" font-family="'Cascadia Code',Consolas,monospace" font-size="9" fill="#63676F">LOCKUP · lockup-light / lockup-dark</text>
+      </g>
     </g>
   </g>
 
-  <g transform="translate(80 780)">
-    <text x="0" y="0" fill="#6E7178" font-family="Cascadia Code, Consolas, monospace" font-size="9" letter-spacing="2">SYSTEM COLOR</text>
-    <g transform="translate(0 18)">
-      <rect width="92" height="56" fill="#F1F0EA" stroke="#E0DDD3"/><text x="6" y="72" fill="#6E7178" font-family="Consolas" font-size="8">PAPER</text>
-      <rect x="104" width="92" height="56" fill="#121418"/><text x="110" y="72" fill="#6E7178" font-family="Consolas" font-size="8">INK</text>
-      <rect x="208" width="92" height="56" fill="#2149D8"/><text x="214" y="72" fill="#6E7178" font-family="Consolas" font-size="8">COBALT</text>
-      <rect x="312" width="92" height="56" fill="#A85D2A"/><text x="318" y="72" fill="#6E7178" font-family="Consolas" font-size="8">COPPER</text>
+  <!-- 03 色彩与字体 -->
+  <g transform="translate(72 872)">
+    <text font-family="'Cascadia Code',Consolas,monospace" font-size="10" letter-spacing="2.4" fill="#8A451B">03 / TOKENS</text>
+    <g transform="translate(0 20)" font-family="'Cascadia Code',Consolas,monospace" font-size="9.5" fill="#63676F">
+      <g transform="translate(0 0)">
+        <rect width="92" height="44" fill="#F2F1EC" stroke="#CBC7BB" />
+        <text y="60">paper #F2F1EC</text>
+      </g>
+      <g transform="translate(108 0)">
+        <rect width="92" height="44" fill="#14161A" />
+        <text y="60">ink #14161A</text>
+      </g>
+      <g transform="translate(216 0)">
+        <rect width="92" height="44" fill="#474B54" />
+        <text y="60">ink-2 #474B54</text>
+      </g>
+      <g transform="translate(324 0)">
+        <rect width="92" height="44" fill="#63676F" />
+        <text y="60">ink-3 #63676F</text>
+      </g>
+      <g transform="translate(432 0)">
+        <rect width="92" height="44" fill="#1F4AE0" />
+        <text y="60">indigo #1F4AE0</text>
+      </g>
+      <g transform="translate(540 0)">
+        <rect width="92" height="44" fill="#A85D2A" />
+        <text y="60">copper #A85D2A</text>
+      </g>
+      <g transform="translate(648 0)">
+        <rect width="92" height="44" fill="#B42318" />
+        <text y="60">block #B42318</text>
+      </g>
+      <g transform="translate(756 0)">
+        <rect width="92" height="44" fill="#9A5608" />
+        <text y="60">warn #9A5608</text>
+      </g>
+      <g transform="translate(864 0)">
+        <rect width="92" height="44" fill="#62656D" />
+        <text y="60">missing #62656D</text>
+      </g>
+      <g transform="translate(972 0)">
+        <rect width="92" height="44" fill="#176B4D" />
+        <text y="60">ok #176B4D</text>
+      </g>
     </g>
-  </g>
-  <g transform="translate(620 872)">
-    <text x="0" y="0" fill="#6E7178" font-family="Cascadia Code, Consolas, monospace" font-size="9" letter-spacing="2">TYPE</text>
-    <text x="0" y="42" fill="#121418" font-family="Segoe UI Variable Display, Segoe UI, MiSans, Microsoft YaHei, sans-serif" font-size="36" font-weight="700" letter-spacing="-1.5">显示字 / 光学标题</text>
-    <text x="420" y="42" fill="#4B4E55" font-family="Segoe UI, MiSans, Microsoft YaHei, sans-serif" font-size="15">正文 13–15 px · 行高 1.6</text>
-    <text x="420" y="70" fill="#6E7178" font-family="Cascadia Code, Consolas, monospace" font-size="10" letter-spacing="1">MONO / PATHS, CWE, LINE NUMBERS</text>
+    <text x="1100" y="30" font-family="'Segoe UI Variable Display','Segoe UI',Arial,sans-serif" font-size="26" font-weight="720" letter-spacing="-1.1" fill="#14161A">Aa 38 / −0.045em</text>
+    <text x="1100" y="52" font-family="'Segoe UI',Arial,sans-serif" font-size="13" fill="#474B54">正文 13 / 1.55 · 系统字体栈，无外链字体</text>
+    <text x="1100" y="74" font-family="'Cascadia Code',Consolas,monospace" font-size="13" fill="#474B54">0123456789 · tabular-nums</text>
   </g>
 </svg>
