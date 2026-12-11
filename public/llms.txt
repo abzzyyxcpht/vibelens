@@ -4,9 +4,9 @@
 
 ## 能力边界
 
-- Layer 0（零 API Key、零付费、断网可用）：目录 / ZIP / 公开 GitHub 仓库接入、真实 AST 解析、四层架构图、Tarjan SCC、冲击波、规则审计、供应链核验（可选联网）、TRAE 契约编译、健康护照与蓝图导出。
+- Layer 0（零 API Key、零付费、断网可用）：目录 / ZIP / 公开 GitHub 仓库接入、真实 AST 解析、四层架构图、Tarjan SCC 与最小影响拆环建议、冲击波、48 条确定性规则审计、供应链核验（npm / PyPI / Go，可选联网）、TRAE 契约与执行指令编译、沙盒试修实时复检、健康护照与蓝图导出。
 - 语义深诊（可选增强）：只发送 AST 预切片（≤16000 字符），Key 仅存在于服务端环境变量，前端只调用同源 `/api/deep-audit`。
-- 多技术栈：JS / TS / JSX / TSX、Vue SFC（script / template / style 拆分）、Python 静态解析（导入、FastAPI / Flask 路由、硬编码密钥、eval / exec / subprocess）、CSS / HTML / JSON / Markdown / SQL。
+- 多技术栈：JS / TS / JSX / TSX、Vue SFC（script / template / style 拆分）、Python 静态解析（导入、FastAPI / Flask 路由、密钥、eval/exec/subprocess、pickle/yaml/torch 反序列化、TLS/调试配置）、Go 静态解析（导入、`go.mod` 模块解析与供应链、HTTP 路由与端点、命令/模板/TLS/密钥）、CSS / HTML / JSON / Markdown / SQL。
 - 约束：最多 400 文件、单文件 320 KB、总量 12 MB、ZIP 24 MB；超出即拒绝并提示。
 
 ## 不可破坏的约定

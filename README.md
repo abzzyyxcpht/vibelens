@@ -51,11 +51,11 @@ npm run preview
 ## 功能边界
 
 - 接入：文件夹、ZIP、公开 GitHub 仓库、三个内置真实样本；上限 400 文件 / 单文件 320 KB / 总量 12 MB / ZIP 24 MB。支持 `?repo=owner/name`、`#repo=owner/name` 预填 GitHub 接入表单（点击「读取」后才发起请求），项目胶囊菜单可复制分享链接。
-- 分析：Worker 侧 AST；四层架构 `ui / logic / data / external`；Tarjan SCC；反向 8 层 / 正向 3 层冲击波；手术靶点与冻结白名单。
-- 多栈：JS / TS / JSX / TSX、Vue SFC（script / template / style 拆分，`v-html` 与样式规则命中）、Python（import / from import、FastAPI / Flask 路由、硬编码密钥、eval / exec / subprocess）、tsconfig / jsconfig `compilerOptions.paths` 别名。
+- 分析：Worker 侧 AST；四层架构 `ui / logic / data / external`；Tarjan SCC 与最小影响拆环建议（结合真实图推演定位优先断开的逆向跨层边）；反向 8 层 / 正向 3 层冲击波；手术靶点与冻结白名单。
+- 多栈：JS / TS / JSX / TSX、Vue SFC（script / template / style 拆分，`v-html` 与样式规则命中）、Python（import / from import、FastAPI / Flask 路由、硬编码密钥、eval / exec / subprocess、pickle / yaml.load / torch.load 反序列化、verify=False 与 debug=True）、Go（单行 / 块级 import、`go.mod` 模块解析与供应链、HTTP 路由与端点、`exec.Command` / `template.HTML` / `InsecureSkipVerify`）、tsconfig / jsconfig `compilerOptions.paths` 别名。
 - 大仓库：文件数 > 35 默认「风险子图」，工具栏可切「全量蓝图」；子图 = 风险文件 + 高耦合核心 + 入口 + 1 跳邻接，最多 48 个文件，确定性裁剪。
-- 规则：五类注册表；预设「全栈默认 / 交卷 10 秒核验 / 仅安全」；支持导入 `vibelens.rulepack/1` 自定义规则包（单包 ≤50 条，声明式正则）；WCAG 2.2 AA 对比度按真实颜色与相对亮度计算。
-- 闭环：缺陷抽屉显示「修复预演」（勾选后预计就绪分与清零阻断数）；契约页为高频确定性缺陷生成最小修改 Diff；外部 HTTP 端点提供「现场探测可达性」（仅点击触发，展示状态码 / 耗时 / CORS 结论）。
+- 规则：48 条确定性规则（含 SQL 注入、路径穿越、SSRF、Python / Go 专项安全、WCAG 2.2 AA 真实色值对比度）；预设「全栈默认 / 交卷 10 秒核验 / 仅安全」；支持导入 `vibelens.rulepack/1` 自定义规则包（单包 ≤50 条，声明式正则）。
+- 闭环：缺陷抽屉显示「修复预演」；契约页提供「复制 TRAE 指令」（工作区 `.trae/` 模式与自包含粘贴模式）、「最小修改 Diff」与「沙盒试修并复检」（仅在内存手术靶点应用确定性补丁并走完整 AST + 冻结哈希复扫闭环，支持源码前后对照、下载修补后源码 ZIP 或无损还原）；外部 HTTP 端点提供「现场探测可达性」。
 - 工作区导航包括总览、架构、风险、源码、修复、时间机器和发射台。通过全局命令面板可打开文件原文、定位架构模块或查阅具体规则。
 - 时间机器：每次扫描写入健康快照（IndexedDB，去重、上限 60 条），可选任意两次快照对比就绪分、阻断、风险包与图层变化。
 - 发射台：七项上线检查（安全 / 供应链 / 部署 / 架构 / 视觉 / 移动端 / 功能）按真实规则结果显示通过、风险或未检查，不伪造通过状态。
@@ -119,7 +119,7 @@ DEEP_AUDIT_MODEL=deepseek-chat
 - 交互：`Ctrl/Cmd + K` 命令面板支持按文件路径、缺陷、模块、规则 ID、CWE 与命令名称搜索；结果分组、方向键选择、Enter 执行、Esc 关闭。可拖拽架构分栏（340–640px，方向键可调，双击复位）、源码行号高亮与一键复制修复上下文；支持 `R` 重置画布、`1 / 2 / 3` 切换样本、`Esc` 关闭浮层。
 - 便利性：记住上次工作区；缺陷路径与行号可一键复制；健康分下方直接展示五维权重与阻断封顶规则；风险等级、循环、风险包、架构层均有通俗解释；风险详情、时间机器与修复工作室都有真实数据驱动的空状态，不做空白面板。
 - 响应式：1920 / 1440 / 1280 / 375 四档实测无横向溢出；超宽屏内容收束到 1600px，1280×720 自动收紧镜片与标题高度；≤820px 切换单列、横向导航与底部面板切换器，375px 架构图四层全图可见、修复流水线纵向排列。
-- 自检：`npm run audit:self` 以 41 条规则扫描 `src/`，当前 0 阻断、0 警告、就绪分 100。
+- 自检：`npm run audit:self` 以 48 条规则扫描 `src/`，当前 0 阻断、0 警告、就绪分 100。
 
 ## 已知边界
 

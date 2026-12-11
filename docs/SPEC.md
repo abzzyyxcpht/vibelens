@@ -885,3 +885,42 @@ npm run build
 - 性能独立实测（内存生成 180 文件项目，真实 Worker 管线）：接入到就绪 165ms，180 节点 / 616 边 / 8 组循环；优先级冷算中位数 4.8ms；平移 36 次与 Ctrl+滚轮缩放 12 次期间最长帧间隔 5.0ms / 8.3ms，无超过 50ms 的帧、无长任务；切换总览 13ms、风险中心 38ms、架构页首次挂载 111ms。
 - 隐私边界复核：语义深诊预切片只发送路径、分层、行数、调用类型与规则位置，校验层拒绝携带源码片段或入口正文的请求；服务端提示词与设置页、顶栏说明一致。
 - 说明：1 倍截图目检在本轮出现三次误判（弹层序号、按钮与表格间距、窄屏画布裁切），均由 DOM 测量推翻。凡是「重叠 / 裁切 / 对齐」类结论，以 DOM 矩形与像素统计为准，不以缩略图观感为准。
+
+
+## 19. 深度演进契约（0.3）
+
+### 19.1 最小影响拆环建议（`cycleBreak`）
+
+- 纯函数 `recommendCycleBreaks(graph)` 为 `graph.cycles` 中的每个强连通分量（SCC）计算优先断开的 `import` 边。
+- 候选边均通过 `simulateChange(graph, { kind: 'remove-edge', from, to })` 做真实图推演校验，按五级确定性次序排序：
+  1. 环分量减少越多越优先（`cycleDelta` 升序，负值优先）；
+  2. 逆向跨层跨度越大越优先（按 `LAYER_ORDER` 比较 `fromRank - toRank`）；
+  3. 引入符号数越少越优先；
+  4. 推演波及文件数越少越优先；
+  5. 路径码点序兜底。
+- 架构探索页的「循环依赖」视图、架构推演沙盘与 TRAE SOLO 修复契约均复用该纯函数，不得硬编码拆环结论。
+
+### 19.2 后端与全栈安全规则扩展
+
+| 规则 ID | 类别 | CWE | 严重度 | 覆盖栈 | 检测目标 |
+|---|---|---|---|---|---|
+| `SEC-008` | `permission` | `CWE-89` | `blocker` | JS / TS / Python / Go | SQL 语句字符串拼接、模板插值或 f-string / `%` / `.format()` 注入 |
+| `SEC-009` | `permission` | `CWE-22` | `blocker` | JS / TS / Python / Go | 文件系统路径拼接 / 读取直接消费请求参数且缺少 `basename` / `realpath` / 前缀边界校验 |
+| `SEC-010` | `permission` | `CWE-918` | `warning` | JS / TS / Python / Go | 服务端出站 HTTP 请求直接使用请求参数中的 URL（SSRF） |
+| `PY-003` | `xss` | `CWE-502` | `blocker` | Python | `pickle.load(s)`、缺少安全 Loader 的 `yaml.load`、缺少 `weights_only=True` 的 `torch.load` |
+| `PY-004` | `deploy` | `CWE-295` | `warning` | Python | TLS 校验关闭（`verify=False`）与生产调试模式开启（`debug=True` / `DEBUG = True`） |
+| `GO-001` | `xss` | `CWE-78` | `blocker` | Go | `exec.Command("sh", "-c", ...)` 命令拼接与 `template.HTML(...)` 未转义输出 |
+| `GO-002` | `secret` | `CWE-295` | `blocker` | Go | `InsecureSkipVerify: true` 跳过 TLS 校验与 Go 源码硬编码高熵密钥 |
+
+### 19.3 Go 语言静态解析与 `go.mod` 供应链
+
+- `FileLanguage` 扩展 `'go'`，`Ecosystem` 扩展 `'Go'`，`fileFilter` 放行 `.go` 与 `go.mod`（`go.sum` 归入忽略锁文件）。
+- `goAdapter`（`parser.go-static`）在 Worker 侧静态解析单行/块级 `import`、导出符号（首字母大写的 `func` / `type`）、HTTP 路由（`net/http`、`gin`、`echo`、`fiber`）与外部 HTTP 端点。
+- 模块解析：读取 `go.mod` 的 `module <path>`，匹配前缀的导入解析到项目内 `.go` 文件；Go 标准库不记为第三方包；其余外部模块归入 `Go` 外部包节点并接入 OSV（`Go`）与 deps.dev（`go`）。
+
+### 19.4 沙盒试修、实时复检与 TRAE 执行指令
+
+- `FixPreview` 补充结构化确定性行补丁 `patch: { line, original, replacement }`；覆盖密钥占位、依赖升级/移除、相对 `base`、DOM 注入转文本、`target="_blank"` 补 `noopener noreferrer`、`javascript:` 链接拦截、`postMessage('*')` 收敛源、客户端 `process.env` 迁 `import.meta.env`、HTML 绝对资源路径转相对、`yaml.safe_load`、`verify=True`、`debug=False` 等确定性单行修复。
+- 纯函数 `applyFixPreviews(files, previews, allowedPaths)` 严格校验补丁目标必须属于手术靶点白名单且原行逐字匹配；绝不触碰冻结文件，也不修改原始磁盘文件。
+- 沙盒试修将内存修补后的 `SourceFile[]` 完整送回 Worker AST 解析 → 建图 → 规则扫描 → `captureHealth({ compare: true })` → `verifyRepair` 闭环，实时给出真实就绪分变化、冻结文件哈希核验与源码前后对比，并支持还原原始源码或下载修补后源码 ZIP。
+- `buildTraePrompt(contract, scope, mode)` 生成面向 TRAE Builder / TRAE SOLO 的可直接粘贴执行指令（支持 `.trae/` 工作区模式与独立自包含粘贴模式），纳入契约交付区一键复制。
