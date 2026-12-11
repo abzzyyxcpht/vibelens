@@ -53,14 +53,21 @@ function hasExternalSdk(parsed: ParsedFile | null): boolean {
 function hasNetworkCall(parsed: ParsedFile | null): boolean {
   if (!parsed) return false;
   return parsed.calls.some(
-    (call) => call.callee === 'fetch' || call.callee.startsWith('axios.') || call.callee.endsWith('.postMessage'),
+    (call) =>
+      call.callee === 'fetch' ||
+      call.callee.startsWith('axios.') ||
+      call.callee.startsWith('http.Get') ||
+      call.callee.startsWith('http.Post') ||
+      call.callee.endsWith('.postMessage'),
   );
 }
 
 function hasStorageCall(parsed: ParsedFile | null): boolean {
   if (!parsed) return false;
   return parsed.calls.some((call) =>
-    /localStorage\.|sessionStorage\.|indexedDB\.|\.setItem\(|\.getItem\(|supabase\.from|firestore\(/.test(call.callee),
+    /localStorage\.|sessionStorage\.|indexedDB\.|\.setItem\(|\.getItem\(|supabase\.from|firestore\(|sql\.Open|gorm\.Open/.test(
+      call.callee,
+    ),
   );
 }
 

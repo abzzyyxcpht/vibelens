@@ -11,6 +11,10 @@ export interface ResolveOptions {
   aliases?: PathAliasConfig;
   /** Python 项目的包根目录候选，由建图阶段一次性计算。 */
   pythonRoots?: string[];
+  /** Go 模块前缀（来自 go.mod 的 module 声明）与项目内包目录索引。 */
+  goModule?: string;
+  /** 已声明的 Go 第三方模块名（按长度降序），用于把子包导入收敛到根模块。 */
+  goDeclaredModules?: string[];
 }
 
 const INDEX_FILES = ['index.ts', 'index.tsx', 'index.js', 'index.jsx', 'index.mjs', 'index.cjs', 'index.json', '__init__.py'];
@@ -41,7 +45,46 @@ function tryPythonModule(specifier: string, fileSet: Set<string>, roots: string[
   return null;
 }
 
-/** 真实模块解析：相对路径、tsconfig paths 别名、@/ 与 ~/ 别名、绝对路径、Python 模块、裸包名。 */
+function tryGoLocalPackage(relDir: string, fileSet: Set<string>): string | null {
+  const dir = normalizePath(relDir);
+  const direct = tryFile(dir, fileSet);
+  if (direct) return direct;
+  const prefix = dir ? `${dir}/` : '';
+  const members = [...fileSet]
+    .filter((file) => {
+      if (!file.endsWith('.go')) return false;
+      if (!prefix) return !file.includes('/');
+      if (!file.startsWith(prefix)) return false;
+      return !file.slice(prefix.length).includes('/');
+    })
+    .sort();
+  if (members.length === 0) return null;
+  const leaf = dir.split('/').pop();
+  const matching = leaf ? members.find((file) => file.endsWith(`/${leaf}.go`) || file === `${leaf}.go`) : undefined;
+  return matching ?? members[0];
+}
+
+function resolveGoImport(specifier: string, fileSet: Set<string>, options: ResolveOptions): Resolution {
+  const mod = options.goModule;
+  if (mod && (specifier === mod || specifier.startsWith(`${mod}/`))) {
+    const rel = specifier === mod ? '' : specifier.slice(mod.length + 1);
+    const hit = tryGoLocalPackage(rel, fileSet);
+    if (hit) return { path: hit, packageName: null };
+  }
+  const firstSegment = specifier.split('/')[0] ?? '';
+  // Go 标准库的第一段路径不含域名点号（如 fmt、net/http、crypto/tls）。
+  if (!firstSegment.includes('.')) return { path: null, packageName: null };
+  for (const declared of options.goDeclaredModules ?? []) {
+    if (specifier === declared || specifier.startsWith(`${declared}/`)) {
+      return { path: null, packageName: declared };
+    }
+  }
+  const parts = specifier.split('/');
+  const moduleName = parts.length >= 3 ? parts.slice(0, 3).join('/') : specifier;
+  return { path: null, packageName: moduleName };
+}
+
+/** 真实模块解析：相对路径、tsconfig paths 别名、@/ 与 ~/ 别名、绝对路径、Python / Go 模块、裸包名。 */
 export function resolveSpecifier(
   importer: string,
   rawSpecifier: string,
@@ -55,6 +98,10 @@ export function resolveSpecifier(
   }
 
   const relative = specifier.startsWith('./') || specifier.startsWith('../') || specifier === '.' || specifier === '..';
+
+  if (options.goModule !== undefined && !relative) {
+    return resolveGoImport(specifier, fileSet, options);
+  }
 
   if (options.pythonRoots && !relative && !specifier.startsWith('/')) {
     const hit = tryPythonModule(specifier, fileSet, options.pythonRoots);

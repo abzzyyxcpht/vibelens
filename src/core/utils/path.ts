@@ -11,6 +11,7 @@ const CODE_EXTENSIONS: Record<string, FileLanguage> = {
   tsx: 'tsx',
   vue: 'vue',
   py: 'python',
+  go: 'go',
   css: 'css',
   scss: 'css',
   html: 'html',
@@ -32,6 +33,7 @@ export const RESOLVE_SUFFIXES = [
   '.cjs',
   '.vue',
   '.py',
+  '.go',
   '.css',
   '.scss',
   '.json',
@@ -103,7 +105,8 @@ export function isEntryPath(path: string): boolean {
     /(^|\/)index\.html?$/i.test(path) ||
     /(^|\/)src\/main\.(tsx?|jsx?|mjs|cjs)$/i.test(path) ||
     /(^|\/)src\/index\.(tsx?|jsx?|mjs|cjs)$/i.test(path) ||
-    /(^|\/)(main|app|server|wsgi|asgi)\.py$/i.test(path)
+    /(^|\/)(main|app|server|wsgi|asgi)\.py$/i.test(path) ||
+    /(^|\/)(main|server|app)\.go$/i.test(path)
   );
 }
 
@@ -111,6 +114,7 @@ export function isConfigPath(path: string): boolean {
   const name = basename(path);
   return (
     name === 'package.json' ||
+    name === 'go.mod' ||
     /^tsconfig.*\.json$/i.test(name) ||
     /^vite\.config\./i.test(name) ||
     /^webpack\.config\./i.test(name) ||

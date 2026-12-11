@@ -32,7 +32,9 @@ interface DepsProjectResponse {
 }
 
 function systemFor(ecosystem: PackageQuery['ecosystem']): string {
-  return ecosystem === 'npm' ? 'npm' : 'pypi';
+  if (ecosystem === 'npm') return 'npm';
+  if (ecosystem === 'Go') return 'go';
+  return 'pypi';
 }
 
 async function fetchJson<T>(url: string): Promise<T> {

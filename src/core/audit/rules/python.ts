@@ -77,3 +77,101 @@ export const pythonSecretRule: AuditRule = {
     return hits;
   },
 };
+
+const PICKLE_LOAD = /\b(?:pickle|cPickle|_pickle|dill|shelve)\.(?:load|loads|open)\s*\(/;
+const YAML_LOAD = /\byaml\.load\s*\(([^)\n]*)\)/;
+const TORCH_LOAD = /\btorch\.load\s*\(([^)\n]*)\)/;
+const SAFE_YAML_LOADER = /\b(?:SafeLoader|CSafeLoader|BaseLoader|FullLoader)\b/;
+
+/** PY-003：Python 不安全反序列化（pickle / yaml.load / torch.load）。 */
+export const pythonDeserializationRule: AuditRule = {
+  id: 'PY-003',
+  title: 'Python 不安全反序列化',
+  category: 'xss',
+  cwe: 'CWE-502',
+  severity: 'blocker',
+  confidence: 'high',
+  description: '识别 pickle.load(s)、缺少安全 Loader 的 yaml.load 与未开启 weights_only=True 的 torch.load。',
+  filePatterns: [/\.py$/i],
+  run({ file }) {
+    const hits: RuleHit[] = [];
+    const lines = file.content.split(/\r?\n/);
+    lines.forEach((line, index) => {
+      if (/^\s*#/.test(line)) return;
+      if (PICKLE_LOAD.test(line)) {
+        hits.push({
+          line: index + 1,
+          column: Math.max(1, line.search(PICKLE_LOAD) + 1),
+          excerpt: line.trim().slice(0, 180),
+          detail: 'pickle / dill 反序列化不可信数据时会在加载阶段直接执行任意 Python 代码（CWE-502）。',
+          suggestion: '改用 json / msgpack / safetensors 等纯数据格式；若必须加载模型权重，仅接受经签名校验的受控产物。',
+        });
+        return;
+      }
+      const yamlMatch = YAML_LOAD.exec(line);
+      if (yamlMatch && !SAFE_YAML_LOADER.test(yamlMatch[1] ?? '')) {
+        hits.push({
+          line: index + 1,
+          column: Math.max(1, yamlMatch.index + 1),
+          excerpt: line.trim().slice(0, 180),
+          detail: 'yaml.load 未指定 SafeLoader 时允许构造任意 Python 对象并触发代码执行。',
+          suggestion: '改为 yaml.safe_load(...) 或显式传入 Loader=yaml.SafeLoader。',
+        });
+        return;
+      }
+      const torchMatch = TORCH_LOAD.exec(line);
+      if (torchMatch && !/weights_only\s*=\s*True/.test(torchMatch[1] ?? '')) {
+        hits.push({
+          line: index + 1,
+          column: Math.max(1, torchMatch.index + 1),
+          excerpt: line.trim().slice(0, 180),
+          detail: 'torch.load 默认使用 pickle 反序列化，加载外部权重文件可能触发任意代码执行。',
+          suggestion: '传入 weights_only=True（torch.load(path, weights_only=True)）或改用 safetensors 格式保存与加载权重。',
+        });
+      }
+    });
+    return hits;
+  },
+};
+
+const TLS_DISABLED = /\b(?:requests|httpx|session)\.[a-z]+\s*\([^\n]*\bverify\s*=\s*False\b/i;
+const DEBUG_ENABLED = /\b(?:app|uvicorn)\.run\s*\([^\n]*\bdebug\s*=\s*True\b|^\s*DEBUG\s*=\s*True\b/;
+
+/** PY-004：Python TLS 校验关闭或调试模式硬编码开启。 */
+export const pythonUnsafeConfigRule: AuditRule = {
+  id: 'PY-004',
+  title: 'Python 调试模式或 TLS 校验关闭',
+  category: 'deploy',
+  cwe: 'CWE-295',
+  severity: 'warning',
+  confidence: 'high',
+  description: '识别 requests/httpx 中 verify=False 跳过证书校验，或服务入口硬编码 debug=True / DEBUG = True。',
+  filePatterns: [/\.py$/i],
+  run({ file }) {
+    const hits: RuleHit[] = [];
+    const lines = file.content.split(/\r?\n/);
+    lines.forEach((line, index) => {
+      if (/^\s*#/.test(line)) return;
+      if (TLS_DISABLED.test(line)) {
+        hits.push({
+          line: index + 1,
+          column: Math.max(1, line.search(/verify\s*=\s*False/i) + 1),
+          excerpt: line.trim().slice(0, 180),
+          detail: 'verify=False 会完全关闭 HTTPS 证书校验，使服务容易遭受中间人攻击并泄露凭证。',
+          suggestion: '移除 verify=False 或改为 verify=True；私有证书请通过 verify="/path/to/ca.pem" 指定受信任 CA。',
+        });
+        return;
+      }
+      if (DEBUG_ENABLED.test(line)) {
+        hits.push({
+          line: index + 1,
+          column: Math.max(1, line.search(/debug\s*=\s*True/i) + 1),
+          excerpt: line.trim().slice(0, 180),
+          detail: '硬编码开启调试模式会在异常时暴露堆栈、环境变量，甚至在 Flask 中开放交互式调试器。',
+          suggestion: '改为从环境变量读取（如 os.environ.get("APP_DEBUG") == "1"），默认关闭调试模式。',
+        });
+      }
+    });
+    return hits;
+  },
+};

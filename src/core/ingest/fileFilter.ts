@@ -15,6 +15,7 @@ const ALLOWED_EXTENSIONS = new Set([
   'mjs',
   'cjs',
   'py',
+  'go',
   'css',
   'scss',
   'html',
@@ -55,6 +56,7 @@ const IGNORED_FILES = new Set([
   'composer.lock',
   'cargo.lock',
   'poetry.lock',
+  'go.sum',
 ]);
 
 const SOURCE_ROOTS = new Set(['src', 'app', 'pages', 'components', 'lib', 'public', 'server', 'api']);
@@ -87,6 +89,7 @@ export function isIgnoredPath(rawPath: string): boolean {
   if (/\.d\.ts$/.test(name)) return true;
   if (/(^|\/)(__tests__|tests?|specs?|e2e|bench|benchmarks?)\//i.test(path)) return true;
   if (/\.(test|spec|bench|benchmark)\.[a-z]+$/i.test(name)) return true;
+  if (/_test\.go$/i.test(name)) return true;
   if (/\.test-d\.[a-z]+$/i.test(name)) return true;
   if (/(^|\/)(test|tests|spec|specs|bench|benchmark|benchmarks)\.[a-z0-9]+$/i.test(path)) return true;
   return false;
@@ -94,7 +97,7 @@ export function isIgnoredPath(rawPath: string): boolean {
 
 export function isAllowedPath(rawPath: string): boolean {
   const name = basename(rawPath).toLowerCase();
-  if (name.startsWith('.env')) return true;
+  if (name.startsWith('.env') || name === 'go.mod') return true;
   const dot = name.lastIndexOf('.');
   if (dot < 0) return false;
   return ALLOWED_EXTENSIONS.has(name.slice(dot + 1));

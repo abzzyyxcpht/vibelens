@@ -1,11 +1,12 @@
 import { parserRegistry } from '../registry';
 import type { LanguageParserAdapter } from '../types';
-import { cssAdapter, genericAdapter, htmlAdapter, jsTsAdapter, pythonAdapter, vueAdapter } from './adapters';
+import { cssAdapter, genericAdapter, goAdapter, htmlAdapter, jsTsAdapter, pythonAdapter, vueAdapter } from './adapters';
 
 const ADAPTERS: LanguageParserAdapter[] = [
   jsTsAdapter,
   vueAdapter,
   pythonAdapter,
+  goAdapter,
   cssAdapter,
   htmlAdapter,
   genericAdapter,
@@ -21,4 +22,4 @@ export function ensureParsersRegistered(): void {
   registered = true;
 }
 
-export { cssAdapter, genericAdapter, htmlAdapter, jsTsAdapter, pythonAdapter, vueAdapter };
+export { cssAdapter, genericAdapter, goAdapter, htmlAdapter, jsTsAdapter, pythonAdapter, vueAdapter };

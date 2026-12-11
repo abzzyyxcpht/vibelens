@@ -7,6 +7,7 @@ export type FileLanguage =
   | 'tsx'
   | 'vue'
   | 'python'
+  | 'go'
   | 'css'
   | 'html'
   | 'json'
@@ -198,7 +199,7 @@ export interface ArchitectureGraph {
   unresolved: { from: string; specifier: string; line: number }[];
 }
 
-export type Ecosystem = 'npm' | 'PyPI';
+export type Ecosystem = 'npm' | 'PyPI' | 'Go';
 
 export interface DependencyRef {
   name: string;

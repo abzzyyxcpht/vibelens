@@ -59,6 +59,21 @@ const POPULAR_PYPI = [
   'celery',
 ];
 
+const POPULAR_GO = [
+  'github.com/gin-gonic/gin',
+  'github.com/labstack/echo',
+  'github.com/gofiber/fiber',
+  'gorm.io/gorm',
+  'github.com/spf13/cobra',
+  'go.uber.org/zap',
+  'golang.org/x/crypto',
+  'golang.org/x/net',
+  'github.com/gorilla/mux',
+  'github.com/redis/go-redis',
+  'github.com/golang-jwt/jwt',
+  'github.com/google/uuid',
+];
+
 export function levenshtein(left: string, right: string): number {
   const a = left.toLowerCase();
   const b = right.toLowerCase();
@@ -79,9 +94,9 @@ export function levenshtein(left: string, right: string): number {
 
 export function findClosestPopular(
   name: string,
-  ecosystem: 'npm' | 'PyPI',
+  ecosystem: 'npm' | 'PyPI' | 'Go',
 ): { name: string; distance: number } | null {
-  const candidates = ecosystem === 'npm' ? POPULAR_NPM : POPULAR_PYPI;
+  const candidates = ecosystem === 'npm' ? POPULAR_NPM : ecosystem === 'Go' ? POPULAR_GO : POPULAR_PYPI;
   let best: { name: string; distance: number } | null = null;
   for (const candidate of candidates) {
     if (candidate.toLowerCase() === name.toLowerCase()) return { name: candidate, distance: 0 };

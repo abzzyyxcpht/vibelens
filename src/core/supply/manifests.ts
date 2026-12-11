@@ -103,7 +103,31 @@ function parsePyProject(file: SourceFile, target: Map<string, DependencyRef>): v
   }
 }
 
-/** 解析 package.json / requirements.txt / pyproject.toml，输出去重后的声明依赖。 */
+function parseGoMod(file: SourceFile, target: Map<string, DependencyRef>): void {
+  const lines = file.content.split(/\r?\n/);
+  let inRequireBlock = false;
+  lines.forEach((rawLine, index) => {
+    const line = rawLine.split('//')[0].trim();
+    if (!line) return;
+    if (inRequireBlock) {
+      if (line.startsWith(')')) {
+        inRequireBlock = false;
+        return;
+      }
+      const match = /^([A-Za-z0-9][A-Za-z0-9._/-]*)\s+(v[^\s]+)/.exec(line);
+      if (match) addDependency(target, 'Go', match[1], match[2], file.path, index + 1, 'require');
+      return;
+    }
+    if (/^require\s*\($/.test(line)) {
+      inRequireBlock = true;
+      return;
+    }
+    const single = /^require\s+([A-Za-z0-9][A-Za-z0-9._/-]*)\s+(v[^\s]+)/.exec(line);
+    if (single) addDependency(target, 'Go', single[1], single[2], file.path, index + 1, 'require');
+  });
+}
+
+/** 解析 package.json / requirements.txt / pyproject.toml / go.mod，输出去重后的声明依赖。 */
 export function collectDependencies(files: SourceFile[]): DependencyRef[] {
   const target = new Map<string, DependencyRef>();
   for (const file of files) {
@@ -118,6 +142,10 @@ export function collectDependencies(files: SourceFile[]): DependencyRef[] {
     }
     if (name === 'pyproject.toml') {
       parsePyProject(file, target);
+      continue;
+    }
+    if (name === 'go.mod') {
+      parseGoMod(file, target);
     }
   }
   return [...target.values()].sort(

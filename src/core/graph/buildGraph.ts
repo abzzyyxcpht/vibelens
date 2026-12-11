@@ -41,6 +41,15 @@ export function buildArchitectureGraph(
   ]
     .sort()
     .slice(0, 24);
+  const goModFile = files.find((file) => basename(file.path).toLowerCase() === 'go.mod');
+  const goModule = goModFile
+    ? /^\s*module\s+(\S+)/m.exec(goModFile.content.replace(/\/\/[^\n]*/g, ''))?.[1] ?? ''
+    : '';
+  const hasGoFiles = files.some((file) => file.language === 'go');
+  const goDeclaredModules = dependencies
+    .filter((dependency) => dependency.ecosystem === 'Go')
+    .map((dependency) => dependency.name)
+    .sort((a, b) => b.length - a.length || a.localeCompare(b));
   const nodes: ArchitectureNode[] = [];
   const nodeByPath = new Map<string, ArchitectureNode>();
   const layerStats: Record<LayerId, { files: number; loc: number; edges: number }> = {
@@ -95,7 +104,7 @@ export function buildArchitectureGraph(
       path: dependency.name,
       kind: 'package',
       layer: 'external',
-      layerReason: `${dependency.manifestPath} 声明的 ${dependency.ecosystem === 'npm' ? 'npm' : 'PyPI'} 依赖`,
+      layerReason: `${dependency.manifestPath} 声明的 ${dependency.ecosystem} 依赖`,
       loc: 0,
       fanIn: 0,
       fanOut: 0,
@@ -143,6 +152,8 @@ export function buildArchitectureGraph(
       const resolution = resolveSpecifier(file.path, importRef.specifier, fileSet, {
         aliases: pathAliasConfig,
         pythonRoots: file.language === 'python' ? pythonRoots : undefined,
+        goModule: hasGoFiles && file.language === 'go' ? goModule : undefined,
+        goDeclaredModules: hasGoFiles && file.language === 'go' ? goDeclaredModules : undefined,
       });
       const symbols = importRef.symbols.map((symbol) => symbol.name).filter((name) => name !== 'side-effect');
 

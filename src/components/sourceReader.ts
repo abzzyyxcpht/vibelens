@@ -76,7 +76,7 @@ export function groupRiskFiles<T extends { finding: Finding }>(items: T[]) {
 }
 
 const keywords = new Set(
-  'import from export default const let var return try catch finally async await if else for while switch case break new class interface type function extends implements public private static this null undefined true false def self in as and or not None True False with raise yield select insert into update delete create table policy using on for to check'.split(
+  'import from export default const let var return try catch finally async await if else for while switch case break new class interface type function extends implements public private static this null undefined true false def self in as and or not None True False with raise yield package func struct go defer chan range select nil map select insert into update delete create table policy using on for to check'.split(
     ' ',
   ),
 );

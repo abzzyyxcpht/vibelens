@@ -1,5 +1,6 @@
 import type { LanguageParserAdapter, ParsedFile, SourceFile } from '../../types';
 import { parseCss } from './css';
+import { parseGo } from './go';
 import { parseHtml } from './html';
 import { parseJsTs } from './jsTs';
 import { parsePython } from './python';
@@ -69,6 +70,18 @@ export const pythonAdapter: LanguageParserAdapter = {
   },
   parse(file) {
     return parsePython(file);
+  },
+};
+
+export const goAdapter: LanguageParserAdapter = {
+  id: 'parser.go-static',
+  label: 'Go 静态解析器（导入 / 导出 / 路由 / 端点）',
+  extensions: ['.go'],
+  supports(file) {
+    return file.language === 'go';
+  },
+  parse(file) {
+    return parseGo(file);
   },
 };
 

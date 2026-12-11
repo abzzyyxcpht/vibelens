@@ -46,7 +46,14 @@ import {
   oversizedRadiusRule,
   sloganRule,
 } from './visual';
-import { pythonExecutionRule, pythonSecretRule } from './python';
+import { goCommandRule, goTlsSecretRule } from './go';
+import { pathTraversalRule, sqlInjectionRule, ssrfRule } from './injection';
+import {
+  pythonDeserializationRule,
+  pythonExecutionRule,
+  pythonSecretRule,
+  pythonUnsafeConfigRule,
+} from './python';
 
 const RULES: AuditRule[] = [
   secretTokenRule,
@@ -56,6 +63,9 @@ const RULES: AuditRule[] = [
   openRlsPolicyRule,
   clientRoleGateRule,
   wildcardCorsRule,
+  sqlInjectionRule,
+  pathTraversalRule,
+  ssrfRule,
   dangerousHtmlRule,
   domHtmlSinkRule,
   dynamicCodeRule,
@@ -85,6 +95,10 @@ const RULES: AuditRule[] = [
   sloganRule,
   pythonExecutionRule,
   pythonSecretRule,
+  pythonDeserializationRule,
+  pythonUnsafeConfigRule,
+  goCommandRule,
+  goTlsSecretRule,
   viewportRule,
   narrowScreenRule,
   assetBudgetRule,
