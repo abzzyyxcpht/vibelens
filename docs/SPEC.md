@@ -924,3 +924,11 @@ npm run build
 - 纯函数 `applyFixPreviews(files, previews, allowedPaths)` 严格校验补丁目标必须属于手术靶点白名单且原行逐字匹配；绝不触碰冻结文件，也不修改原始磁盘文件。
 - 沙盒试修将内存修补后的 `SourceFile[]` 完整送回 Worker AST 解析 → 建图 → 规则扫描 → `captureHealth({ compare: true })` → `verifyRepair` 闭环，实时给出真实就绪分变化、冻结文件哈希核验与源码前后对比，并支持还原原始源码或下载修补后源码 ZIP。
 - `buildTraePrompt(contract, scope, mode)` 生成面向 TRAE Builder / TRAE SOLO 的可直接粘贴执行指令（支持 `.trae/` 工作区模式与独立自包含粘贴模式），纳入契约交付区一键复制。
+
+### 19.5 代码导读图谱（`onboarding`）与发射台交互闭环
+
+- 纯函数 `buildOnboardingBrief(input)` 仅基于真实 AST、依赖图、路由/端点与规则结果生成项目导读：
+  - `readingOrder`：最多 6 个优先阅读文件（按应用入口 → 核心枢纽 → 边界模块 → 高风险靶点确定性去重排序），附带可读理由与源码跳转入口。
+  - `routes` / `endpoints`：汇总 JS / TS / Python / Go 解析出的全部 HTTP 路由与出站端点（带精确 `file:line`）。
+  - `renderOnboardingMarkdown(brief)` 确定性输出 `ARCHITECTURE.md`，可直接作为阅读手册或 TRAE 项目上下文，零模型调用、零幻觉。
+- 发射台每条 `risk` 检查项提供「去处理」直达对应筛选后的风险中心或架构循环视图；供应链处于未核验/离线状态时提供「重新核验」入口直接触发 `scanSupply`。

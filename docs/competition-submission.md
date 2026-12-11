@@ -58,9 +58,10 @@
   3. `xss-coupling-lab`（XSS 注入与三方循环耦合）
   4. `ai-research-backend`（Python FastAPI/PyTorch 反序列化、SQLi/路径穿越/SSRF 与 Go Gin 网关）
 - **实测工程门禁**：
-  - 单元测试：**25 个测试文件 / 151 条测试全通过**
+  - 单元测试：**26 个测试文件 / 153 条测试全通过**
   - 自身代码自检（`npm run audit:self`）：**48 条规则扫描 `src/`，0 阻断、0 警示、就绪分 100 / 100**
   - 响应式与无障碍实测（Playwright Chromium）：1440 / 1280 / 375 × Gallery / Darkroom 双主题 **0 页面报错、0 对比度违例、0 横向溢出**
+  - 自动化交付与 CI：仓库内置 [vercel.json](../vercel.json)（生产安全响应头 + `/api/deep-audit` 路由）、[.github/workflows/ci.yml](../.github/workflows/ci.yml)（五项质量门禁 CI）与 10 页路演文稿 [vibelens-defense-deck.pptx](vibelens-defense-deck.pptx)
 
 ### 4. 提交清单自查（发帖前补充）
 

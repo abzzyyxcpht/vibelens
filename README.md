@@ -55,7 +55,7 @@ npm run preview
 - 多栈：JS / TS / JSX / TSX、Vue SFC（script / template / style 拆分，`v-html` 与样式规则命中）、Python（import / from import、FastAPI / Flask 路由、硬编码密钥、eval / exec / subprocess、pickle / yaml.load / torch.load 反序列化、verify=False 与 debug=True）、Go（单行 / 块级 import、`go.mod` 模块解析与供应链、HTTP 路由与端点、`exec.Command` / `template.HTML` / `InsecureSkipVerify`）、tsconfig / jsconfig `compilerOptions.paths` 别名。
 - 大仓库：文件数 > 35 默认「风险子图」，工具栏可切「全量蓝图」；子图 = 风险文件 + 高耦合核心 + 入口 + 1 跳邻接，最多 48 个文件，确定性裁剪。
 - 规则：48 条确定性规则（含 SQL 注入、路径穿越、SSRF、Python / Go 专项安全、WCAG 2.2 AA 真实色值对比度）；预设「全栈默认 / 交卷 10 秒核验 / 仅安全」；支持导入 `vibelens.rulepack/1` 自定义规则包（单包 ≤50 条，声明式正则）。
-- 闭环：缺陷抽屉显示「修复预演」；契约页提供「复制 TRAE 指令」（工作区 `.trae/` 模式与自包含粘贴模式）、「最小修改 Diff」与「沙盒试修并复检」（仅在内存手术靶点应用确定性补丁并走完整 AST + 冻结哈希复扫闭环，支持源码前后对照、下载修补后源码 ZIP 或无损还原）；外部 HTTP 端点提供「现场探测可达性」。
+- 闭环：缺陷抽屉显示「修复预演」；总览提供「代码导读与接口清册」（自动排出 6 个优先阅读文件、汇总 HTTP 路由与外部端点，支持一键复制或导出 `ARCHITECTURE.md`）；发射台支持从风险检查项直达对应风险筛选与供应链重新核验；契约页提供「复制 TRAE 指令」（工作区 `.trae/` 模式与自包含粘贴模式）、「最小修改 Diff」与「沙盒试修并复检」（仅在内存手术靶点应用确定性补丁并走完整 AST + 冻结哈希复扫闭环，支持源码前后对照、下载修补后源码 ZIP 或无损还原）；外部 HTTP 端点提供「现场探测可达性」。
 - 工作区导航包括总览、架构、风险、源码、修复、时间机器和发射台。通过全局命令面板可打开文件原文、定位架构模块或查阅具体规则。
 - 时间机器：每次扫描写入健康快照（IndexedDB，去重、上限 60 条），可选任意两次快照对比就绪分、阻断、风险包与图层变化。
 - 发射台：七项上线检查（安全 / 供应链 / 部署 / 架构 / 视觉 / 移动端 / 功能）按真实规则结果显示通过、风险或未检查，不伪造通过状态。
@@ -133,4 +133,4 @@ DEEP_AUDIT_MODEL=deepseek-chat
 
 用户源码只在浏览器内解析，不上传到任何端点；GitHub 接入仅读取公开仓库；供应链只发送包名与版本；手动启动语义深诊时，仅发送项目名、文件路径、层级统计、调用类型与规则位置，源码、代码摘录和字面量留在本机。
 
-[旗舰工作空间的交互、截图与验收记录](docs/flagship-workspace.md) · [TRAE AI 全国大学生创造力大赛参赛交付包（作品帖 / 路演脚本 / Q&A）](docs/competition-submission.md)
+[旗舰工作空间的交互、截图与验收记录](docs/flagship-workspace.md) · [TRAE 大赛参赛交付包（作品帖 / 路演脚本 / Q&A）](docs/competition-submission.md) · [决赛路演 PPTX](docs/vibelens-defense-deck.pptx)
