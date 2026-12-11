@@ -33,6 +33,7 @@ export const SHORTCUTS: ShortcutDef[] = [
   { id: 'sample-1', keys: '1', label: '载入样本 1', group: '操作', landing: true },
   { id: 'sample-2', keys: '2', label: '载入样本 2', group: '操作', landing: true },
   { id: 'sample-3', keys: '3', label: '载入样本 3', group: '操作', landing: true },
+  { id: 'sample-4', keys: '4', label: '载入样本 4', group: '操作', landing: true },
   { id: 'risk-next', keys: 'J', label: '选中下一条风险', group: '风险列表', views: ['risks', 'architecture'], scope: 'list' },
   { id: 'risk-prev', keys: 'K', label: '选中上一条风险', group: '风险列表', views: ['risks', 'architecture'], scope: 'list' },
   { id: 'risk-toggle', keys: 'X', label: '勾选 / 取消当前风险', group: '风险列表', views: ['risks', 'architecture'], scope: 'list' },

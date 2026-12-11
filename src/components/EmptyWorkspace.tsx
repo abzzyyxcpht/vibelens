@@ -121,7 +121,9 @@ export function EmptyWorkspace() {
                       ? 'shield'
                       : sample.id === 'ghpages-hollow-launch'
                         ? 'launch'
-                        : 'architecture'
+                        : sample.id === 'ai-research-backend'
+                          ? 'flask'
+                          : 'architecture'
                   }
                   size={22}
                 />

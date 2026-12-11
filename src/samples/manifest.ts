@@ -29,6 +29,13 @@ export const SAMPLE_PROJECTS: SampleDescriptor[] = [
     stack: 'React · JavaScript · 原生 DOM',
     focus: ['注入风险', '令牌存储', '循环依赖'],
   },
+  {
+    id: 'ai-research-backend',
+    title: '科研实验 · AI 推理与 Go 网关',
+    summary: 'Python FastAPI + PyTorch 推理服务与 Go Gin 网关并存；包含 torch.load / yaml.load 反序列化、SQL f-string 注入、路径穿越、SSRF、Go Shell 命令注入与 TLS 校验关闭，同时纳入 requirements.txt 与 go.mod 供应链。',
+    stack: 'Python · FastAPI · PyTorch · Go',
+    focus: ['AI 反序列化', 'SQL / 路径 / SSRF', 'Go 网关'],
+  },
 ];
 
 export function getSample(id: string): SampleDescriptor | undefined {

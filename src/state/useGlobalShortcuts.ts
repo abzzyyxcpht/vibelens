@@ -54,7 +54,8 @@ function runShortcut(id: string, state: AppState): void {
       break;
     case 'sample-1':
     case 'sample-2':
-    case 'sample-3': {
+    case 'sample-3':
+    case 'sample-4': {
       const sample = SAMPLE_PROJECTS[Number(id.slice(-1)) - 1];
       if (sample) void state.loadSample(sample.id);
       break;

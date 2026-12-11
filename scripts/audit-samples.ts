@@ -40,6 +40,7 @@ const EXPECTED: Record<string, string[]> = {
   'saas-ops-console': ['SEC-001', 'SEC-003', 'SEC-005', 'AUTH-001'],
   'ghpages-hollow-launch': ['DEP-001', 'DEP-004', 'DEP-005', 'HOL-002', 'VIS-001'],
   'xss-coupling-lab': ['XSS-001', 'XSS-002', 'XSS-004', 'XSS-006'],
+  'ai-research-backend': ['SEC-008', 'SEC-009', 'SEC-010', 'PY-002', 'PY-003', 'PY-004', 'GO-001', 'GO-002'],
 };
 
 let failed = false;

@@ -90,7 +90,8 @@ export function classifyLayer(file: SourceFile, parsed: ParsedFile | null): Laye
     return { layer: 'data', reason: `路径段 “${dataToken}” 承担持久化 / 状态职责` };
   }
 
-  const uiToken = tokens.find((token) => UI_TOKENS.has(token));
+  const isBackendLang = file.language === 'python' || file.language === 'go';
+  const uiToken = tokens.find((token) => UI_TOKENS.has(token) && !(isBackendLang && token === 'app'));
   if (uiToken || parsed?.hasJsx) {
     return {
       layer: 'ui',

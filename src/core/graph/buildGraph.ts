@@ -194,6 +194,8 @@ export function buildArchitectureGraph(
         continue;
       }
 
+      if (resolution.stdlib) continue;
+
       unresolved.push({ from: file.path, specifier: importRef.specifier, line: importRef.line });
     }
   }

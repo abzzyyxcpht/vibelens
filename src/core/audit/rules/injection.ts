@@ -4,8 +4,8 @@ const COMMENT_LINE = /^\s*(?:\/\/|#|\/\*|\*)/;
 const SQL_VERB = /\b(?:SELECT\b[\s\S]*\bFROM\b|INSERT\s+INTO\b|UPDATE\b[\s\S]*\bSET\b|DELETE\s+FROM\b)/i;
 const SQL_TEMPLATE = /`[^`]*\$\{[^}]+\}[^`]*`/;
 const SQL_CONCAT = /\b(?:query|execute|raw|Query|Exec|QueryRow)\s*\([^)]*(['"`])[^'"`]+\1\s*\+/;
-const SQL_PY_FSTRING = /\bf(['"])[^'"]*\{[^}]+\}[^'"]*\1/;
-const SQL_PY_FORMAT = /(['"])[^'"]+\1\s*(?:\.format\s*\(|%\s*(?:[A-Za-z_(]))/;
+const SQL_PY_FSTRING = /\bf(?:"[^"]*\{[^}]+\}[^"]*"|'[^']*\{[^}]+\}[^']*')/;
+const SQL_PY_FORMAT = /(?:"[^"]+"|'[^']+')\s*(?:\.format\s*\(|%\s*(?:[A-Za-z_(]))/;
 const SQL_GO_SPRINTF = /\bfmt\.Sprintf\s*\(\s*["'`][^"'`]*%[svdq][^"'`]*["'`]/;
 
 const REQUEST_INPUT =

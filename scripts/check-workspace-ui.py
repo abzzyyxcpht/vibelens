@@ -119,7 +119,7 @@ def run_case(args, size, theme):
         page.goto(args.url,wait_until='networkidle')
         page.locator('.entry-hero').wait_for(timeout=30000)
         collect('landing')
-        page.locator('.sample-project').last.click()
+        page.locator('.sample-project', has_text='评论区').click()
         nav = page.get_by_role('navigation', name='工作区视图')
         nav.wait_for()
         page.locator('.brief-dimensions').wait_for()

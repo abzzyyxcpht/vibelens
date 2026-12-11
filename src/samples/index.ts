@@ -1,7 +1,7 @@
 import type { RawFile } from '../core/ingest/fileFilter';
 import { getSample } from './manifest';
 
-const MODULES = import.meta.glob('./**/*.{js,jsx,ts,tsx,css,html,json,rules,sql,txt,toml}', {
+const MODULES = import.meta.glob('./**/*.{js,jsx,ts,tsx,py,go,mod,css,html,json,rules,sql,txt,toml}', {
   query: '?raw',
   import: 'default',
 }) as Record<string, () => Promise<string>>;

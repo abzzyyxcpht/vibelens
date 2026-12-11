@@ -14,6 +14,10 @@
       "reason": "内置样本包含故意保留的 XSS 与循环依赖，用于验证冲击波与 SCC 口径"
     },
     {
+      "prefix": "samples/ai-research-backend/",
+      "reason": "内置样本包含故意保留的 Python AI 反序列化、SQLi/路径穿越/SSRF 与 Go 网关风险，用于验证全栈分析与沙盒复检闭环"
+    },
+    {
       "file": "core/audit/rules/visual.ts",
       "ruleIds": ["VIS-001", "VIS-002", "VIS-003"],
       "reason": "该文件定义 AI 配色、渐变与毛玻璃的识别模式，模式字面量会被自身规则命中；属于规则定义而非界面实现"

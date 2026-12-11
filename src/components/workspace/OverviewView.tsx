@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import { selectMeasuredPriorities } from '../../state/findingPriorities';
+import { recommendCycleBreaks } from '../../core/graph/cycleBreak';
 import {
   buildHealthPassport,
   computeHealthSnapshot,
@@ -9,6 +10,7 @@ import {
 import { LAYER_LABEL, LAYER_ORDER } from '../../core/types';
 import type { HealthSnapshot, LayerId, Severity } from '../../core/types';
 import { formatNumber } from '../../core/utils/hash';
+import { basename } from '../../core/utils/path';
 import { useAppStore } from '../../state/store';
 import { Icon } from '../icons';
 import { SeverityChip } from '../SeverityChip';
@@ -66,6 +68,7 @@ export function OverviewView() {
   const desktop = useAppStore((state) => state.desktop);
   const setView = useAppStore((state) => state.setView);
   const setOverlay = useAppStore((state) => state.setOverlay);
+  const openSimulation = useAppStore((state) => state.openSimulation);
   const focusFinding = useAppStore((state) => state.focusFinding);
   const setWatching = useAppStore((state) => state.setWatching);
   const refreshDesktopProject = useAppStore((state) => state.refreshDesktopProject);
@@ -125,6 +128,7 @@ export function OverviewView() {
 
   const blockers = priorities.filter(({ finding }) => finding.severity === 'blocker').length;
   const warnings = priorities.filter(({ finding }) => finding.severity === 'warning').length;
+  const topCycleBreak = useMemo(() => recommendCycleBreaks(graph)[0] ?? null, [graph]);
   const lead = priorities[0];
   const queue = priorities.slice(repairSession ? 0 : 1, repairSession ? 4 : 5);
   const openFinding = (id: string, view: 'risks' | 'architecture') => {
@@ -231,6 +235,30 @@ export function OverviewView() {
             <li><i />无风险</li>
           </ul>
           <p className="brief-subnote">图中有 {graph.cycleComponentCount} 组循环，{graph.unresolved.length} 个未解析导入。</p>
+          {topCycleBreak && (
+            <div className="brief-cycle-action">
+              <span>
+                优先拆环：
+                <code className="mono">
+                  {basename(topCycleBreak.fromPath)}:{topCycleBreak.line} → {basename(topCycleBreak.toPath)}
+                </code>
+                （环 {topCycleBreak.cycleDelta}）
+              </span>
+              <button
+                className="text-btn"
+                type="button"
+                onClick={() =>
+                  openSimulation({
+                    path: topCycleBreak.fromPath,
+                    mode: 'remove-edge',
+                    edgeId: topCycleBreak.edgeId,
+                  })
+                }
+              >
+                推演拆环 <Icon name="arrowRight" size={14} />
+              </button>
+            </div>
+          )}
         </section>
       </div>
       <section className="brief-change">

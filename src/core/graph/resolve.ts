@@ -5,6 +5,8 @@ import { isPythonStdlib } from './pythonStdlib';
 export interface Resolution {
   path: string | null;
   packageName: string | null;
+  /** 明确识别为语言标准库或外部 URL（不应计入未解析导入）。 */
+  stdlib?: boolean;
 }
 
 export interface ResolveOptions {
@@ -73,7 +75,7 @@ function resolveGoImport(specifier: string, fileSet: Set<string>, options: Resol
   }
   const firstSegment = specifier.split('/')[0] ?? '';
   // Go 标准库的第一段路径不含域名点号（如 fmt、net/http、crypto/tls）。
-  if (!firstSegment.includes('.')) return { path: null, packageName: null };
+  if (!firstSegment.includes('.')) return { path: null, packageName: null, stdlib: true };
   for (const declared of options.goDeclaredModules ?? []) {
     if (specifier === declared || specifier.startsWith(`${declared}/`)) {
       return { path: null, packageName: declared };
@@ -94,7 +96,7 @@ export function resolveSpecifier(
   const specifier = stripQuery(rawSpecifier.trim());
   if (!specifier) return { path: null, packageName: null };
   if (/^(https?:)?\/\//i.test(specifier) || specifier.startsWith('data:')) {
-    return { path: null, packageName: null };
+    return { path: null, packageName: null, stdlib: true };
   }
 
   const relative = specifier.startsWith('./') || specifier.startsWith('../') || specifier === '.' || specifier === '..';
@@ -106,7 +108,7 @@ export function resolveSpecifier(
   if (options.pythonRoots && !relative && !specifier.startsWith('/')) {
     const hit = tryPythonModule(specifier, fileSet, options.pythonRoots);
     if (hit) return { path: hit, packageName: null };
-    if (isPythonStdlib(specifier)) return { path: null, packageName: null };
+    if (isPythonStdlib(specifier)) return { path: null, packageName: null, stdlib: true };
     return { path: null, packageName: extractPackageName(specifier.replace(/\./g, '/')) };
   }
 
