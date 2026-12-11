@@ -12,6 +12,7 @@ import type {
 } from '../types';
 import { clamp } from '../utils/hash';
 import { snapshotKey } from './key';
+import { stableFindingFingerprint } from './verification';
 
 export const HEALTH_DIMENSION_LABEL: Record<HealthDimension, string> = {
   security: '安全',
@@ -52,6 +53,8 @@ export interface HealthInput {
   dependencies: DependencyRef[];
   supplyDegraded: boolean;
   preset: string;
+  projectId?: string;
+  historyAliases?: string[];
 }
 
 function countSeverity(findings: Finding[]): { blockers: number; warnings: number; missing: number } {
@@ -164,7 +167,7 @@ export function scoreHealth(input: Omit<HealthInput, 'label'>, findings: Finding
 }
 
 export function computeHealthSnapshot(input: HealthInput): HealthSnapshot {
-  const { findings } = input;
+  const findings = input.findings.filter((finding) => finding.origin !== 'semantic');
   const score = scoreHealth(input, findings);
   const { dimensions, readiness } = score;
   const totals = { blockers: score.blockers, warnings: score.warnings, missing: score.missing };
@@ -184,6 +187,19 @@ export function computeHealthSnapshot(input: HealthInput): HealthSnapshot {
 
   return {
     key: snapshotKey(input.files),
+    projectId: input.projectId,
+    historyAliases: input.historyAliases ? [...new Set(input.historyAliases)].sort() : undefined,
+    filePaths: input.files.map((file) => file.path).sort(),
+    edgeIds: input.graph.edges.map((edge) => edge.id).sort(),
+    findingIds: findings.map((finding) => finding.id).sort(),
+    findingSeverities: Object.fromEntries(findings.map(finding => [finding.id, finding.severity])),
+    findingFingerprints: findings.map(stableFindingFingerprint).sort(),
+    layerFiles: {
+      ui: input.graph.layerStats.ui.files,
+      logic: input.graph.layerStats.logic.files,
+      data: input.graph.layerStats.data.files,
+      external: input.graph.layerStats.external.files,
+    },
     label: input.label,
     capturedAt: new Date().toISOString(),
     readiness,

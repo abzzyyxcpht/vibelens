@@ -43,6 +43,10 @@ export interface SourceDescriptor {
   repo?: string;
   /** 内置样本 id，用于生成分享链接。 */
   sampleId?: string;
+  /** 稳定项目身份；普通 Web 文件集可退化为当前 revision。 */
+  projectId?: string;
+  /** 当前项目已知的旧路径 revision，用于历史兼容回读。 */
+  historyAliases?: string[];
 }
 
 export interface SourceFile {
@@ -578,6 +582,17 @@ export type HealthDimension = 'security' | 'supply' | 'deploy' | 'architecture' 
 
 export interface HealthSnapshot {
   key: string;
+  /** 新历史的稳定项目索引；旧快照允许缺省。 */
+  projectId?: string;
+  /** 已知旧 revision，用于历史别名回读。 */
+  historyAliases?: string[];
+  /** 以下明细在新快照中记录；旧快照缺省表示未记录。 */
+  filePaths?: string[];
+  edgeIds?: string[];
+  findingIds?: string[];
+  findingSeverities?: Record<string, Severity>;
+  findingFingerprints?: string[];
+  layerFiles?: Record<LayerId, number>;
   label: string;
   capturedAt: string;
   readiness: number;
@@ -606,6 +621,14 @@ export interface HealthDiff {
   clearedWarnings: number;
   removedPackages: string[];
   addedPackages: string[];
+  addedFiles: string[];
+  removedFiles: string[];
+  addedEdges: string[];
+  removedEdges: string[];
+  resolvedFindingIds: string[];
+  newFindingIds: string[];
+  severityChanges?: { id: string; before: Severity; after: Severity }[];
+  detailAvailable: boolean;
   improved: boolean;
 }
 
@@ -643,5 +666,36 @@ export interface RulePresetSpec {
   id: RulePresetId;
   label: string;
   caption: string;
+}
+
+export type RepairVerificationStatus = 'pass' | 'fail' | 'inconclusive';
+
+export interface RepairVerification {
+  status: RepairVerificationStatus;
+  resolvedIds: string[];
+  pendingEvidenceIds?: string[];
+  remainingIds: string[];
+  ambiguousIds: string[];
+  moved: { beforeId: string; afterId: string }[];
+  newFindingIds: string[];
+  frozenChanges: { path: string; reason: string }[];
+  reasons: string[];
+}
+
+export interface RepairSession {
+  version: 1;
+  projectId: string;
+  contract: CompiledContract;
+  generatedAt: string;
+  updatedAt: string;
+  baseline: HealthSnapshot;
+  baselineFindings: Finding[];
+  /** Immutable file boundary of a compiled session. Older sessions can read their Guard. */
+  scope?: { targets: SurgicalTarget[]; frozen: FrozenFile[] };
+  /** Other scanned files outside the allowlist, protected by the Guard's default write restriction. */
+  otherReadOnly?: { path: string; hash: string }[];
+  frozen: { path: string; hash: string }[];
+  historyAliases: string[];
+  verification: RepairVerification | null;
 }
 

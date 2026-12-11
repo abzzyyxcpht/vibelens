@@ -1,4 +1,4 @@
-import type { SourceFile } from '../types';
+import type { SourceDescriptor, SourceFile } from '../types';
 import { fnv1a } from '../utils/hash';
 
 /**
@@ -8,4 +8,15 @@ import { fnv1a } from '../utils/hash';
 export function snapshotKey(files: SourceFile[]): string {
   const paths = files.map((file) => file.path).sort().join('\n');
   return `h-${fnv1a(paths)}`;
+}
+
+/** 稳定来源身份；无持久句柄的 Web 文件集默认退化为 revision。 */
+export function projectIdForSource(source: SourceDescriptor, files: SourceFile[]): string {
+  if (source.projectId) return source.projectId;
+  if (source.kind === 'sample' && source.sampleId) return `sample:${source.sampleId}`;
+  if (source.kind === 'github' && source.repo) {
+    const ref = source.label.split('@').at(-1) ?? '';
+    return `github:${source.repo}@${ref}`;
+  }
+  return `web:${source.kind}:${fnv1a(source.label)}:${snapshotKey(files)}`;
 }

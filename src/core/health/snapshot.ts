@@ -1,44 +1,16 @@
 import type { HealthDiff, HealthSnapshot } from '../types';
+import { openHealthDb } from './db';
 
-const DB_NAME = 'vibelens-health';
-const DB_VERSION = 2;
 const STORE = 'snapshots';
 const HISTORY = 'history';
 const HISTORY_LIMIT = 60;
 const memory = new Map<string, HealthSnapshot>();
 const memoryHistory = new Map<string, HealthSnapshot[]>();
-
-function openDb(): Promise<IDBDatabase | null> {
-  if (typeof indexedDB === 'undefined') return Promise.resolve(null);
-  return new Promise((resolve) => {
-    let settled = false;
-    const finish = (db: IDBDatabase | null) => {
-      if (settled) return;
-      settled = true;
-      resolve(db);
-    };
-    try {
-      const request = indexedDB.open(DB_NAME, DB_VERSION);
-      request.onupgradeneeded = () => {
-        const db = request.result;
-        if (!db.objectStoreNames.contains(STORE)) db.createObjectStore(STORE, { keyPath: 'key' });
-        if (!db.objectStoreNames.contains(HISTORY)) {
-          const history = db.createObjectStore(HISTORY, { keyPath: 'id', autoIncrement: true });
-          history.createIndex('key', 'key', { unique: false });
-        }
-      };
-      request.onsuccess = () => finish(request.result);
-      request.onerror = () => finish(null);
-      request.onblocked = () => finish(null);
-    } catch {
-      finish(null);
-    }
-  });
-}
+let historyWrites = Promise.resolve();
 
 export async function readHealthSnapshot(key: string): Promise<HealthSnapshot | null> {
   if (memory.has(key)) return memory.get(key) ?? null;
-  const db = await openDb();
+  const db = await openHealthDb();
   if (!db) return null;
   return new Promise((resolve) => {
     try {
@@ -57,7 +29,7 @@ export async function readHealthSnapshot(key: string): Promise<HealthSnapshot | 
 
 export async function writeHealthSnapshot(snapshot: HealthSnapshot): Promise<void> {
   memory.set(snapshot.key, snapshot);
-  const db = await openDb();
+  const db = await openHealthDb();
   if (!db) return;
   await new Promise<void>((resolve) => {
     try {
@@ -99,15 +71,21 @@ function snapshotSignature(snapshot: HealthSnapshot): string {
     d.deploy,
     d.architecture,
     d.visual,
+    snapshot.filePaths?.join(',') ?? '',
+    snapshot.edgeIds?.join(',') ?? '',
+    snapshot.findingIds?.join(',') ?? '',
+    snapshot.findingIds?.map(id => snapshot.findingSeverities?.[id] ?? '').join(',') ?? '',
+    snapshot.preset,
+    snapshot.findingFingerprints?.join(',') ?? '',
   ].join('|');
 }
 
-async function trimHistory(db: IDBDatabase, key: string): Promise<void> {
+async function trimHistory(db: IDBDatabase, identity: string, indexName: 'key' | 'projectId'): Promise<void> {
   await new Promise<void>((resolve) => {
     try {
       const transaction = db.transaction(HISTORY, 'readwrite');
-      const index = transaction.objectStore(HISTORY).index('key');
-      const request = index.openCursor(IDBKeyRange.only(key), 'prev');
+      const index = transaction.objectStore(HISTORY).index(indexName);
+      const request = index.openCursor(IDBKeyRange.only(identity), 'prev');
       let seen = 0;
       request.onsuccess = () => {
         const cursor = request.result;
@@ -128,22 +106,23 @@ async function trimHistory(db: IDBDatabase, key: string): Promise<void> {
 }
 
 /** 追加一条真实扫描历史；同状态快照去重，单项目最多保留 60 条。 */
-export async function appendHealthHistory(snapshot: HealthSnapshot): Promise<void> {
-  if (memoryHistory.has(snapshot.key)) {
-    const current = memoryHistory.get(snapshot.key) ?? [];
-    const last = current[current.length - 1];
-    if (last && snapshotSignature(last) === snapshotSignature(snapshot)) return;
-  } else {
-    const last = await readHealthHistory(snapshot.key, 1);
-    if (last.length > 0 && snapshotSignature(last[0]) === snapshotSignature(snapshot)) return;
+export function appendHealthHistory(snapshot: HealthSnapshot): Promise<void> {
+  const appended = historyWrites.then(() => appendSnapshot(snapshot));
+  historyWrites = appended.catch(() => undefined);
+  return appended;
+}
+
+async function appendSnapshot(snapshot: HealthSnapshot): Promise<void> {
+  const recent = await readHealthHistory(snapshot.key, 1, { projectId: snapshot.projectId, aliases: snapshot.historyAliases });
+  if (recent.length > 0 && snapshotSignature(recent[recent.length - 1]) === snapshotSignature(snapshot)) return;
+  const keys = ['key:' + snapshot.key];
+  if (snapshot.projectId) keys.push('projectId:' + snapshot.projectId);
+  for (const key of keys) {
+    const current = memoryHistory.get(key) ?? [];
+    memoryHistory.set(key, [...current, snapshot].slice(-HISTORY_LIMIT));
   }
 
-  const current = memoryHistory.get(snapshot.key) ?? [];
-  current.push(snapshot);
-  if (current.length > HISTORY_LIMIT) current.splice(0, current.length - HISTORY_LIMIT);
-  memoryHistory.set(snapshot.key, current);
-
-  const db = await openDb();
+  const db = await openHealthDb();
   if (!db) return;
   await new Promise<void>((resolve) => {
     try {
@@ -156,29 +135,29 @@ export async function appendHealthHistory(snapshot: HealthSnapshot): Promise<voi
       resolve();
     }
   });
-  await trimHistory(db, snapshot.key);
+  await trimHistory(db, snapshot.projectId ?? snapshot.key, snapshot.projectId ? 'projectId' : 'key');
 }
 
-/** 按项目读取历史快照，时间升序；limit 取最近 N 条。 */
-export async function readHealthHistory(key: string, limit = 30): Promise<HealthSnapshot[]> {
+async function readHistoryIdentity(identity: string, indexName: 'key' | 'projectId', limit: number): Promise<HealthSnapshot[]> {
   const safeLimit = Math.max(1, Math.min(HISTORY_LIMIT, Math.round(limit)));
-  if (memoryHistory.has(key)) {
-    return (memoryHistory.get(key) ?? []).slice(-safeLimit);
+  const cacheKey = indexName + ':' + identity;
+  if (memoryHistory.has(cacheKey)) {
+    return (memoryHistory.get(cacheKey) ?? []).slice(-safeLimit);
   }
-  const db = await openDb();
+  const db = await openHealthDb();
   if (!db) return [];
   return new Promise((resolve) => {
     try {
       const transaction = db.transaction(HISTORY, 'readonly');
-      const index = transaction.objectStore(HISTORY).index('key');
-      const request = index.openCursor(IDBKeyRange.only(key), 'prev');
+      const index = transaction.objectStore(HISTORY).index(indexName);
+      const request = index.openCursor(IDBKeyRange.only(identity), 'prev');
       const list: HealthSnapshot[] = [];
       request.onsuccess = () => {
         const cursor = request.result;
-        if (!cursor || list.length >= safeLimit) {
+        if (!cursor || list.length >= HISTORY_LIMIT) {
           const ordered = list.slice().reverse();
-          memoryHistory.set(key, ordered);
-          resolve(ordered);
+          memoryHistory.set(cacheKey, ordered);
+          resolve(ordered.slice(-safeLimit));
           return;
         }
         list.push(cursor.value as HealthSnapshot);
@@ -191,6 +170,31 @@ export async function readHealthHistory(key: string, limit = 30): Promise<Health
   });
 }
 
+/** 按稳定项目身份与旧 revision 别名合并历史，保持时间升序。 */
+export async function readHealthHistory(
+  key: string,
+  limit = 30,
+  options: { projectId?: string; aliases?: string[] } = {},
+): Promise<HealthSnapshot[]> {
+  const safeLimit = Math.max(1, Math.min(HISTORY_LIMIT, Math.round(limit)));
+  const queries = [
+    { identity: key, indexName: 'key' as const },
+    ...(options.projectId ? [{ identity: options.projectId, indexName: 'projectId' as const }] : []),
+    ...(options.aliases ?? []).map((identity) => ({ identity, indexName: 'key' as const })),
+  ].filter((item, index, all) => all.findIndex((candidate) => candidate.identity === item.identity && candidate.indexName === item.indexName) === index);
+  const groups = await Promise.all(queries.map((item) => readHistoryIdentity(item.identity, item.indexName, safeLimit)));
+  const seen = new Set<string>();
+  const merged = groups.flat().filter((snapshot) => {
+    if (options.projectId && snapshot.projectId && snapshot.projectId !== options.projectId) return false;
+    const signature = `${snapshot.capturedAt}|${snapshotSignature(snapshot)}`;
+    if (seen.has(signature)) return false;
+    seen.add(signature);
+    return true;
+  });
+  merged.sort((a, b) => a.capturedAt.localeCompare(b.capturedAt));
+  return merged.slice(-safeLimit);
+}
+
 export function diffSnapshots(previous: HealthSnapshot, current: HealthSnapshot): HealthDiff {
   const removedPackages = previous.riskyPackages.filter((name) => !current.riskyPackages.includes(name));
   const addedPackages = current.riskyPackages.filter((name) => !previous.riskyPackages.includes(name));
@@ -198,6 +202,28 @@ export function diffSnapshots(previous: HealthSnapshot, current: HealthSnapshot)
   const clearedBlockers = Math.max(0, previous.blockers - current.blockers);
   const newBlockers = Math.max(0, current.blockers - previous.blockers);
   const clearedWarnings = Math.max(0, previous.warnings - current.warnings);
+  const detailAvailable = Boolean(
+    previous.filePaths && current.filePaths &&
+    previous.edgeIds && current.edgeIds &&
+    previous.findingIds && current.findingIds,
+  );
+  const difference = (before: string[] | undefined, after: string[] | undefined) => {
+    if (!before || !after) return { added: [], removed: [] };
+    const beforeSet = new Set(before);
+    const afterSet = new Set(after);
+    return {
+      added: after.filter((item) => !beforeSet.has(item)).sort(),
+      removed: before.filter((item) => !afterSet.has(item)).sort(),
+    };
+  };
+  const files = detailAvailable ? difference(previous.filePaths, current.filePaths) : { added: [], removed: [] };
+  const edges = detailAvailable ? difference(previous.edgeIds, current.edgeIds) : { added: [], removed: [] };
+  const findings = detailAvailable ? difference(previous.findingIds, current.findingIds) : { added: [], removed: [] };
+  const beforeSeverity = previous.findingSeverities;
+  const severityChanges = beforeSeverity && current.findingSeverities
+    ? Object.entries(current.findingSeverities).sort(([a], [b]) => a.localeCompare(b)).flatMap(([id, after]) =>
+      Object.hasOwn(beforeSeverity, id) && beforeSeverity[id] !== after ? [{ id, before: beforeSeverity[id], after }] : [])
+    : undefined;
   return {
     previous,
     current,
@@ -207,6 +233,14 @@ export function diffSnapshots(previous: HealthSnapshot, current: HealthSnapshot)
     clearedWarnings,
     removedPackages,
     addedPackages,
+    addedFiles: files.added,
+    removedFiles: files.removed,
+    addedEdges: edges.added,
+    removedEdges: edges.removed,
+    resolvedFindingIds: findings.removed,
+    newFindingIds: findings.added,
+    severityChanges,
+    detailAvailable,
     improved:
       readinessDelta > 0 || clearedBlockers > 0 || removedPackages.length > 0 || clearedWarnings > 0,
   };

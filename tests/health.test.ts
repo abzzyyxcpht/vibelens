@@ -111,6 +111,16 @@ function makeSnapshot(overrides: Partial<HealthSnapshot> = {}): HealthSnapshot {
 }
 
 describe('health metrics', () => {
+  it('keeps optional AI recommendations out of scores, counts and change history', () => {
+    const ai = makeFinding({ id: 'ai-private', origin: 'semantic', severity: 'blocker', category: 'logic' });
+    const snapshot = computeHealthSnapshot({ label: 'local', files: [makeFile(ai.file)], graph: makeGraph(),
+      findings: [ai], dependencies: [], supplyDegraded: false, preset: 'full' });
+    expect(snapshot.findings).toBe(0);
+    expect(snapshot.readiness).toBe(100);
+    expect(snapshot.findingIds).toEqual([]);
+    expect(snapshot.findingFingerprints).toEqual([]);
+    expect(snapshot.findingSeverities).toEqual({});
+  });
   it('把五个维度按固定顺序与权重合成确定性的就绪分', () => {
     const input = {
       label: 'demo',
@@ -221,6 +231,27 @@ describe('health diff', () => {
     expect(diff.readinessDelta).toBe(-6);
     expect(diff.newBlockers).toBe(1);
     expect(diff.addedPackages).toEqual(['axios']);
+    expect(diff.detailAvailable).toBe(false);
+  });
+
+  it('返回真实的文件、依赖边与风险 ID 差异', () => {
+    const previous = makeSnapshot({
+      filePaths: ['src/a.ts'],
+      edgeIds: ['edge-a'],
+      findingIds: ['risk-a'],
+    });
+    const current = makeSnapshot({
+      filePaths: ['src/a.ts', 'src/b.ts'],
+      edgeIds: ['edge-b'],
+      findingIds: ['risk-b'],
+    });
+    const diff = diffSnapshots(previous, current);
+
+    expect(diff.detailAvailable).toBe(true);
+    expect(diff.addedFiles).toEqual(['src/b.ts']);
+    expect(diff.removedEdges).toEqual(['edge-a']);
+    expect(diff.resolvedFindingIds).toEqual(['risk-a']);
+    expect(diff.newFindingIds).toEqual(['risk-b']);
   });
 });
 

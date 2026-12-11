@@ -22,5 +22,6 @@ export function buildContractZip(artifacts: CompiledArtifact[]): Blob {
   for (const artifact of artifacts) {
     entries[artifact.path] = strToU8(artifact.content);
   }
-  return new Blob([zipSync(entries)], { type: 'application/zip' });
+  // ZIP stores local DOS time. Use its earliest representable date in every time zone.
+  return new Blob([zipSync(entries, { mtime: new Date(1980, 0, 1) })], { type: 'application/zip' });
 }

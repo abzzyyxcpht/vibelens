@@ -29,11 +29,20 @@ describe('AST pre-slice compression', () => {
     expect(first.charCount).toBeLessThanOrEqual(12000);
 
     const serialized = JSON.stringify(first);
+    expect(first.entries).toEqual([]);
+    expect(first.snippets).toEqual([]);
+    expect(first.nodes.every((node) => !node.exports.length && !node.packages.length)).toBe(true);
+    for (const file of analysis.files) {
+      for (const line of file.content.split('\n').map((value) => value.trim()).filter((value) => value.length > 24)) {
+        expect(serialized).not.toContain(line);
+      }
+    }
     for (const finding of analysis.audit.findings) {
       if (finding.category !== 'secret' || !finding.scope.literal) continue;
       expect(serialized.includes(finding.scope.literal)).toBe(false);
     }
     expect(validateDeepAuditSlice(first)).not.toBeNull();
+    expect(validateDeepAuditSlice({ ...first, snippets: [{ content: 'private source' }] })).toBeNull();
   });
 
   it('rejects unknown files, clamps lines and normalizes malformed CWE', () => {

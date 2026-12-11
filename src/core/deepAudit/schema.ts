@@ -141,13 +141,9 @@ export function validateDeepAuditSlice(raw: unknown): DeepAuditSlice | null {
   const snippets = asArray(value.snippets);
   const externalCalls = asArray(value.externalCalls);
   const riskFindings = asArray(value.riskFindings);
-  if (nodes.length > MAX_NODES || entries.length > 4 || snippets.length > 10 || externalCalls.length > 60) return null;
+  if (nodes.length > MAX_NODES || entries.length !== 0 || snippets.length !== 0 || externalCalls.length > 60) return null;
   if (riskFindings.length > 30) return null;
   if (typeof value.fingerprint !== 'string' || value.fingerprint.length > 80) return null;
-  const contentSize =
-    entries.reduce<number>((sum, item) => sum + asString((item as Record<string, unknown>)?.content, 2000).length, 0) +
-    snippets.reduce<number>((sum, item) => sum + asString((item as Record<string, unknown>)?.content, 2000).length, 0);
-  if (contentSize > 18000) return null;
   const serialized = JSON.stringify(value);
   if (serialized.length > MAX_SLICE_CHARS) return null;
   return raw as DeepAuditSlice;

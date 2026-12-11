@@ -1,9 +1,11 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { unzipSync } from 'fflate';
 import { buildContractZip } from '../src/core/ingest/download';
 import { collectDependencies } from '../src/core/supply/manifests';
 import { buildSupplyFindings } from '../src/core/supply/findings';
 import { traeSoloCompiler } from '../src/core/compiler/traeSolo';
+import { inspectContract } from '../src/core/compiler/quality';
+import { aggregateBlastRadius } from '../src/core/graph/blastRadius';
 import type { PackageEvidence } from '../src/core/types';
 import { analyzeSample } from './helpers';
 
@@ -21,6 +23,22 @@ function evidence(partial: Partial<PackageEvidence> & Pick<PackageEvidence, 'pac
 }
 
 describe('supply chain contract integration', () => {
+  it('identical scan evidence produces byte-identical Markdown and ZIP across compile and export times', async () => {
+    const { files, graph, audit } = analyzeSample('ghpages-hollow-launch');
+    const input = { files, graph, findings: audit.findings, projectLabel: '本地工程', sourceKind: 'folder' as const };
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      vi.setSystemTime(new Date('2026-01-20T00:00:00Z'));
+      const first = traeSoloCompiler.compile({ ...input, generatedAt: new Date().toISOString() });
+      const firstBytes = new Uint8Array(await buildContractZip(first.artifacts).arrayBuffer());
+      vi.setSystemTime(new Date('2026-07-29T03:36:58Z'));
+      const second = traeSoloCompiler.compile({ ...input, generatedAt: new Date().toISOString() });
+      expect(second).toEqual(first);
+      expect(new Uint8Array(await buildContractZip(second.artifacts).arrayBuffer())).toEqual(firstBytes);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
   it('writes safe upgrade and ghost removal into TRAE spec plus SKILL artifact', async () => {
     const analysis = analyzeSample('ghpages-hollow-launch');
     const dependencies = collectDependencies(analysis.files);
@@ -64,6 +82,9 @@ describe('supply chain contract integration', () => {
       },
     });
     const spec = contract.artifacts.find((artifact) => artifact.path === contract.specPath)?.content ?? '';
+    const scope = aggregateBlastRadius(findings, analysis.graph, analysis.files);
+    expect(inspectContract({ contract, files: analysis.files, selected: findings, findings, stale: false,
+      expectedTargets: scope.targets.map(item => item.path), expectedFrozen: scope.frozen.map(item => item.path) }).ready).toBe(true);
     expect(spec).toContain('0.21.2');
     expect(spec).toContain('ai-autopilot-sdk');
     expect(spec).toContain('供应链修复指令');

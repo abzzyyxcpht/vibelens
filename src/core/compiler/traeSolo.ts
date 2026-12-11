@@ -116,7 +116,6 @@ function buildSpec(input: ContractCompileInput, contractId: string, scope: Retur
   const ruleList = [...new Set(findings.filter((finding) => finding.origin === 'static').map((finding) => finding.ruleId))]
     .sort()
     .join(', ');
-  const generated = input.generatedAt || new Date(0).toISOString();
   const supplyFindings = findings.filter((finding) => finding.origin === 'supply' && finding.supply);
   const semanticFindings = findings.filter((finding) => finding.origin === 'semantic');
   const supplyRows = supplyFindings
@@ -146,7 +145,7 @@ function buildSpec(input: ContractCompileInput, contractId: string, scope: Retur
 
   return `# TRAE SOLO 修复契约 — ${input.projectLabel}
 
-> 契约 ID：${codeSpan(contractId)} · 生成时间：${generated}
+> 契约 ID：${codeSpan(contractId)}
 > 来源：${SOURCE_LABEL[input.sourceKind]} · 编译器：码镜 VibeLens / trae-solo v1
 > Layer 0 确定性产物${input.semantic ? ' + 服务端语义深诊' : ''}；基线：${input.files.length} 文件 / ${totalLoc} 行 / ${input.graph.edges.length} 条依赖边 / ${input.graph.cycleComponentCount} 个 SCC（${input.graph.cycleFileCount} 个环内文件）
 
