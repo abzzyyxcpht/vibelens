@@ -11,12 +11,12 @@ Layer 0（架构透视、规则审计、冲击波、契约编译、健康护照�
 ![码镜 VibeLens 光学落地页](docs/screenshots/flagship-delivery/landing.png)
 
 <p align="center">
-  <img src="docs/screenshots/flagship-delivery/overview.png" width="49%" alt="项目驾驶舱总览" />
-  <img src="docs/screenshots/flagship-delivery/architecture.png" width="49%" alt="架构画布与可调分栏" />
-  <img src="docs/screenshots/flagship-delivery/source-reader-dark.png" width="49%" alt="源码显微镜" />
-  <img src="docs/screenshots/flagship-delivery/settings.png" width="49%" alt="设置与外观" />
+  <img src="docs/screenshots/flagship-delivery/overview.png" width="49%" alt="项目驾驶舱总览与优先拆环建议" />
+  <img src="docs/screenshots/flagship-delivery/ai-research-architecture.png" width="49%" alt="Python AI 与 Go 网关全栈架构图" />
+  <img src="docs/screenshots/flagship-delivery/cycles-advisor.png" width="49%" alt="强连通分量与最小影响拆环建议" />
+  <img src="docs/screenshots/flagship-delivery/repair-sandbox.png" width="49%" alt="修复工作台：TRAE 指令与沙盒试修实时复检" />
+  <img src="docs/screenshots/flagship-delivery/source-sandbox-diff.png" width="49%" alt="源码显微镜：试修前后逐行红绿对照" />
   <img src="docs/screenshots/flagship-delivery/overview-dark.png" width="49%" alt="Darkroom 深色主题" />
-  <img src="docs/screenshots/flagship-delivery/commands.png" width="49%" alt="命令面板" />
 </p>
 
 ## 本地运行
@@ -50,7 +50,7 @@ npm run preview
 
 ## 功能边界
 
-- 接入：文件夹、ZIP、公开 GitHub 仓库、三个内置真实样本；上限 400 文件 / 单文件 320 KB / 总量 12 MB / ZIP 24 MB。支持 `?repo=owner/name`、`#repo=owner/name` 预填 GitHub 接入表单（点击「读取」后才发起请求），项目胶囊菜单可复制分享链接。
+- 接入：文件夹、ZIP、公开 GitHub 仓库、四个内置真实样本（含 Python AI + Go 网关科研后端样本）；上限 400 文件 / 单文件 320 KB / 总量 12 MB / ZIP 24 MB。支持 `?repo=owner/name`、`#repo=owner/name` 预填 GitHub 接入表单（点击「读取」后才发起请求），项目胶囊菜单可复制分享链接。
 - 分析：Worker 侧 AST；四层架构 `ui / logic / data / external`；Tarjan SCC 与最小影响拆环建议（结合真实图推演定位优先断开的逆向跨层边）；反向 8 层 / 正向 3 层冲击波；手术靶点与冻结白名单。
 - 多栈：JS / TS / JSX / TSX、Vue SFC（script / template / style 拆分，`v-html` 与样式规则命中）、Python（import / from import、FastAPI / Flask 路由、硬编码密钥、eval / exec / subprocess、pickle / yaml.load / torch.load 反序列化、verify=False 与 debug=True）、Go（单行 / 块级 import、`go.mod` 模块解析与供应链、HTTP 路由与端点、`exec.Command` / `template.HTML` / `InsecureSkipVerify`）、tsconfig / jsconfig `compilerOptions.paths` 别名。
 - 大仓库：文件数 > 35 默认「风险子图」，工具栏可切「全量蓝图」；子图 = 风险文件 + 高耦合核心 + 入口 + 1 跳邻接，最多 48 个文件，确定性裁剪。
@@ -133,4 +133,4 @@ DEEP_AUDIT_MODEL=deepseek-chat
 
 用户源码只在浏览器内解析，不上传到任何端点；GitHub 接入仅读取公开仓库；供应链只发送包名与版本；手动启动语义深诊时，仅发送项目名、文件路径、层级统计、调用类型与规则位置，源码、代码摘录和字面量留在本机。
 
-[旗舰工作空间的交互、截图与验收记录](docs/flagship-workspace.md)
+[旗舰工作空间的交互、截图与验收记录](docs/flagship-workspace.md) · [TRAE AI 全国大学生创造力大赛参赛交付包（作品帖 / 路演脚本 / Q&A）](docs/competition-submission.md)
