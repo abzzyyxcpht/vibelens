@@ -1,6 +1,8 @@
 import { aggregateBlastRadius } from '../graph/blastRadius';
+import { recommendCycleBreaks } from '../graph/cycleBreak';
 import type {
   ArchitectureGraph,
+  CompiledContract,
   ContractCompileInput,
   ContractTargetCompiler,
   Finding,
@@ -86,6 +88,25 @@ function buildSpec(input: ContractCompileInput, contractId: string, scope: Retur
     .map((item) => `| ${codeSpan(item.path)} | ${cell(item.reason)} | ${item.depth} |`)
     .join('\n');
 
+  const targetPaths = new Set(scope.targets.map((target) => target.path));
+  const relevantCycleBreaks = recommendCycleBreaks(input.graph).filter(
+    (rec) => rec.cycleFiles.some((file) => targetPaths.has(file)),
+  );
+  const cycleBreakBlock =
+    relevantCycleBreaks.length > 0
+      ? [
+          '## 2.1 推荐拆环边界（由 Tarjan SCC 与图推演确定）',
+          '',
+          '| 优先断开导入 | 行号 | 环变化 | 理由 | 解耦动作 |',
+          '|---|---|---|---|---|',
+          ...relevantCycleBreaks.map(
+            (rec) =>
+              `| ${codeSpan(rec.fromPath)} → ${codeSpan(rec.toPath)} | L${rec.line} | ${rec.cycleDelta} | ${cell(rec.reason)} | ${cell(rec.action)} |`,
+          ),
+          '',
+        ].join('\n')
+      : '';
+
   const evidence = [...byFile.entries()]
     .sort(([left], [right]) => left.localeCompare(right))
     .map(([path, list]) => {
@@ -163,7 +184,7 @@ function buildSpec(input: ContractCompileInput, contractId: string, scope: Retur
 |---|---|---|---|---|---|
 ${targetRows || '| - | - | - | - | 无 | 0 |'}
 
-## 3. 冻结白名单（严禁改动）
+${cycleBreakBlock}## 3. 冻结白名单（严禁改动）
 
 | 文件 | 冻结理由 | 深度 |
 |---|---|---|
@@ -349,4 +370,62 @@ export const traeSoloCompiler: ContractTargetCompiler = {
 
 export function compilerFileName(contractId: string): string {
   return `vibelens-trae-${contractId.toLowerCase()}.zip`;
+}
+
+export type TraePromptMode = 'workspace' | 'standalone';
+
+/**
+ * 生成面向 TRAE Builder / TRAE SOLO 的直接执行指令：
+ * - workspace：已将 .trae/ 写入或解压到仓库，让 TRAE 按规范文件执行。
+ * - standalone：未写入 .trae/，把关键边界、靶点与验收条款浓缩为自包含指令直接粘贴。
+ */
+export function buildTraePrompt(
+  contract: Pick<CompiledContract, 'contractId' | 'specPath' | 'rulesPath' | 'skillPath' | 'summary'>,
+  scope: { targets: { path: string }[]; frozen: { path: string }[] },
+  findings: Finding[],
+  mode: TraePromptMode = 'workspace',
+): string {
+  const targetList = scope.targets.map((item) => `- ${codeSpan(item.path)}`).join('\n') || '- 无';
+  const frozenList = scope.frozen.map((item) => `- ${codeSpan(item.path)}`).join('\n') || '- 无';
+
+  if (mode === 'workspace') {
+    const filesLine = [contract.specPath, contract.rulesPath, contract.skillPath]
+      .filter(Boolean)
+      .map((item) => codeSpan(item!))
+      .join('、');
+    return [
+      `请严格遵循码镜 VibeLens 生成的修复契约 ${codeSpan(contract.contractId)} 执行手术级修复：`,
+      '',
+      `1. 先完整阅读 ${filesLine}，按 §5 顺序逐个处理手术靶点。`,
+      `2. 硬性修改边界：只允许改动以下 ${scope.targets.length} 个靶点文件，其余文件（含 ${scope.frozen.length} 个冻结白名单文件）严禁写入、重命名或格式化：`,
+      targetList,
+      '3. 若修复必须触碰冻结文件或新增依赖，立即停止并向我说明原因，不要自行扩大修改范围。',
+      '4. 每完成一个靶点运行构建与类型检查；全部完成后按 §6 逐条汇报验收结果，并输出 `git diff --stat` 确认冻结文件零改动。',
+    ].join('\n');
+  }
+
+  const orderedFindings = sortFindings(findings).slice(0, 12);
+  const evidenceLines = orderedFindings
+    .map(
+      (item, index) =>
+        `${index + 1}. [${item.ruleId} / ${item.cwe}] ${codeSpan(`${item.file}:${item.line}`)} ${item.title} — ${item.suggestion}`,
+    )
+    .join('\n');
+
+  return [
+    `请以手术级边界执行码镜 VibeLens 修复契约 ${codeSpan(contract.contractId)}（共 ${contract.summary.findings} 条缺陷，冲击指数 ${contract.summary.score}）：`,
+    '',
+    `## 允许修改（仅限这 ${scope.targets.length} 个文件）`,
+    targetList,
+    '',
+    `## 绝对冻结（严禁改动、重命名或格式化，共 ${scope.frozen.length} 个文件）`,
+    frozenList,
+    '',
+    '## 待修复证据与动作',
+    evidenceLines || '无',
+    '',
+    '## 验收要求',
+    '- 不新增运行时依赖，不顺手重构无关代码；若必须触碰冻结文件立即停止并汇报。',
+    '- 修复后运行构建 / 类型检查，并给出 `git diff --stat` 证明冻结文件未被改动。',
+  ].join('\n');
 }

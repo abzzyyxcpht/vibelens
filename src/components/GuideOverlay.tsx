@@ -26,6 +26,8 @@ export function GuideOverlay() {
   const setChecked = useAppStore((state) => state.setChecked);
   const setTab = useAppStore((state) => state.setTab);
   const compileContract = useAppStore((state) => state.compileContract);
+  const applySandboxPatch = useAppStore((state) => state.applySandboxPatch);
+  const sandboxPatch = useAppStore((state) => state.sandboxPatch);
   const captureHealth = useAppStore((state) => state.captureHealth);
 
   const ready = phase === 'ready' && files.length > 0;
@@ -119,13 +121,19 @@ export function GuideOverlay() {
       },
     },
     {
-      title: '护照：给这次上线一个可核验的结论',
-      body: healthSnapshot
-        ? `就绪分 ${healthSnapshot.readiness} / 100 · 阻断 ${healthSnapshot.blockers} · 五维雷达。修复后重新接入同一项目，会自动对比上一次快照。`
-        : '生成五维就绪分、上线建议与可导出的健康护照。',
-      action: '打开上线护照',
+      title: '复检与护照：验证修复并给出上线结论',
+      body: sandboxPatch
+        ? `沙盒试修已修补 ${sandboxPatch.applied.length} 处并完成真实 AST 复扫，当前就绪分 ${healthSnapshot?.readiness ?? '—'} / 100 · 阻断 ${healthSnapshot?.blockers ?? '—'} · 冻结文件零改动。`
+        : healthSnapshot
+          ? `就绪分 ${healthSnapshot.readiness} / 100 · 阻断 ${healthSnapshot.blockers} · 五维雷达。可直接点击「沙盒试修并复检」查看实时分值跃升与冻结哈希验证，或打开上线护照。`
+          : '生成五维就绪分、上线建议与可导出的健康护照。',
+      action: sandboxPatch ? '打开上线护照' : contract ? '沙盒试修并复检' : '打开上线护照',
       enabled: true,
       run: async () => {
+        if (!sandboxPatch && contract) {
+          await applySandboxPatch();
+          return;
+        }
         if (!healthSnapshot) await captureHealth({ compare: false });
         setOverlay('passport');
       },

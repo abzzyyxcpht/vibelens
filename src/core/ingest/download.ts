@@ -1,5 +1,5 @@
 import { strToU8, zipSync } from 'fflate';
-import type { CompiledArtifact } from '../types';
+import type { CompiledArtifact, SourceFile } from '../types';
 
 export function downloadBlob(filename: string, blob: Blob): void {
   const url = URL.createObjectURL(blob);
@@ -23,5 +23,14 @@ export function buildContractZip(artifacts: CompiledArtifact[]): Blob {
     entries[artifact.path] = strToU8(artifact.content);
   }
   // ZIP stores local DOS time. Use its earliest representable date in every time zone.
+  return new Blob([zipSync(entries, { mtime: new Date(1980, 0, 1) })], { type: 'application/zip' });
+}
+
+/** 将沙盒修补后的内存源码集合打包为确定性 ZIP，便于导出验证或直接覆盖本地。 */
+export function buildSourceZip(files: SourceFile[]): Blob {
+  const entries: Record<string, Uint8Array> = {};
+  for (const file of files) {
+    entries[file.path] = strToU8(file.content);
+  }
   return new Blob([zipSync(entries, { mtime: new Date(1980, 0, 1) })], { type: 'application/zip' });
 }

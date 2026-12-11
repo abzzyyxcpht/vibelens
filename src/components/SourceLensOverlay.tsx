@@ -94,7 +94,12 @@ function CodeReader({
   const setOverlay = useAppStore((state) => state.setOverlay);
   const setView = useAppStore((state) => state.setView);
   const selectedId = useAppStore((state) => state.selectedFindingId);
+  const sandboxPatch = useAppStore((state) => state.sandboxPatch);
   const parsedFile = useAppStore((state) => state.parsed.find((item) => item.path === file.path));
+  const sandboxOriginal = useMemo(
+    () => sandboxPatch?.originalFiles.find((item) => item.path === file.path) ?? null,
+    [sandboxPatch, file.path],
+  );
   const node = graph.nodes.find((item) => item.kind === 'file' && item.path === file.path);
   const lines = useMemo(() => file.content.split(/\r?\n/), [file]);
   const [line, setLine] = useState(Math.max(1, Math.min(initialLine, lines.length)));
@@ -268,6 +273,18 @@ function CodeReader({
                     ↓
                   </button>
                 </div>
+              )}
+              {sandboxOriginal && sandboxOriginal.content !== file.content && (
+                <button
+                  type="button"
+                  className="btn tiny"
+                  onClick={() => {
+                    setCompareNotice('');
+                    setBaseline({ name: `${file.path}（试修前）`, text: sandboxOriginal.content });
+                  }}
+                >
+                  对照试修前
+                </button>
               )}
               <button
                 type="button"
