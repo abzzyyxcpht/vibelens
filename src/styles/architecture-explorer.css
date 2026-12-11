@@ -90,3 +90,48 @@
   .explorer-foot.canvas-foot { gap: var(--sp-1); }
   .explorer-foot .hint { display: none; }
 }
+
+.cycle-break-bar {
+  padding: var(--sp-2) var(--sp-5);
+  border-bottom: 1px solid var(--line);
+  background: var(--panel-raised);
+  color: var(--ink-2);
+}
+.cycle-break-caption {
+  color: var(--ink-3);
+  background: var(--panel-raised);
+  font-size: var(--fs-11);
+}
+.cycle-break-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  margin-top: var(--sp-2);
+}
+.cycle-break-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: var(--sp-1) var(--sp-2);
+  border: 1px solid var(--line);
+  border-radius: var(--r-2);
+  background: var(--panel);
+  color: var(--ink);
+  font-size: var(--fs-11);
+}
+.cycle-break-edge {
+  font-weight: var(--w-semibold);
+  color: var(--ink);
+  background: var(--panel);
+}
+.cycle-break-reason {
+  flex: 1 1 200px;
+  color: var(--ink-2);
+  background: var(--panel);
+}
+.cycle-break-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1);
+}

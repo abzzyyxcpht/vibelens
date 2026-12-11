@@ -1500,3 +1500,27 @@
 .cmd-item-main em mark {
   font-weight: var(--w-medium);
 }
+
+.sim-cycle-picks {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: var(--sp-2) var(--sp-3);
+  border: 1px solid var(--line);
+  border-radius: var(--r-2);
+  background: var(--panel);
+  color: var(--ink);
+}
+.sim-file-link {
+  padding: 0;
+  border: 0;
+  background: var(--panel-raised);
+  color: var(--indigo);
+  font-size: var(--fs-11);
+  text-align: left;
+  cursor: pointer;
+}
+.sim-file-link:hover {
+  text-decoration: underline;
+}

@@ -25,3 +25,7 @@ export function loadSampleFiles(sampleId: string): SourceFile[] {
 export function analyzeSample(sampleId: string) {
   return analyzeSync(loadSampleFiles(sampleId));
 }
+
+export function makeFiles(entries: { path: string; content: string }[]): SourceFile[] {
+  return normalizeFileSet(entries, { stripRoot: false }).files;
+}

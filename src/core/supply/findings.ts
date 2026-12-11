@@ -160,3 +160,14 @@ export function buildSupplyFindings(
       a.line - b.line,
   );
 }
+
+/**
+ * 没有对应 Finding 时，按供应链证据推断包级冲击波模式：
+ * 不存在、抢注、仿冒或幻觉包 → 移除；其余 → 升级。
+ */
+export function packageFixForEvidence(evidence: PackageEvidence | undefined): 'upgrade' | 'remove' {
+  if (evidence && (!evidence.found || evidence.reasons.some((reason) => /抢注|仿冒|幻觉/.test(reason)))) {
+    return 'remove';
+  }
+  return 'upgrade';
+}
