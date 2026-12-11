@@ -1,17 +1,21 @@
+import { recentWorkspaces, rememberWorkspace, type WorkspaceView } from './workspaceHistory';
 import { create } from 'zustand';
 import { runAudit } from '../core/audit/engine';
 import { presetLabel, resolvePresetRuleIds } from '../core/audit/presets';
 import { ensureRulesRegistered } from '../core/audit/rules';
 import { getDesktop } from '../core/desktop/client';
 import { computeHealthSnapshot } from '../core/health/metrics';
+import { projectIdForSource } from '../core/health/key';
+import { clearRepairSession, readRepairSession, writeRepairSession } from '../core/health/repairStore';
 import { appendHealthHistory, diffSnapshots, readHealthSnapshot, writeHealthSnapshot } from '../core/health/snapshot';
+import { verifyRepair, type EvidenceState } from '../core/health/verification';
 import {
   checkDeepAuditAvailability,
   requestDeepAudit,
   toSemanticFindings,
 } from '../core/deepAudit/client';
 import { buildDeepAuditSlice } from '../core/deepAudit/slice';
-import { computeBlastRadius, computePackageBlastRadius } from '../core/graph/blastRadius';
+import { aggregateBlastRadius, computeBlastRadius, computePackageBlastRadius } from '../core/graph/blastRadius';
 import { buildArchitectureGraph } from '../core/graph/buildGraph';
 import { readDataTransfer, readFileList } from '../core/ingest/folder';
 import { normalizeFileSet, type RawFile } from '../core/ingest/fileFilter';
@@ -21,6 +25,7 @@ import { parseFilesInWorker } from '../core/parsers/workerClient';
 import { ensureProvidersRegistered } from '../core/providers/registrySetup';
 import { contractTargetRegistry, ruleRegistry } from '../core/registry';
 import { collectDependencies, cleanVersion } from '../core/supply/manifests';
+import { fnv1a } from '../core/utils/hash';
 import { buildSupplyFindings } from '../core/supply/findings';
 import { scanSupplyChain } from '../core/supply/scan';
 import type {
@@ -28,6 +33,7 @@ import type {
   AuditStats,
   BlastRadius,
   CompiledArtifact,
+  CompiledContract,
   ContractCompileInput,
   DependencyRef,
   Finding,
@@ -41,18 +47,30 @@ import type {
   Severity,
   SourceDescriptor,
   RulePresetId,
+  RepairSession,
   SourceFile,
   SourceKind,
   SupplyScanResult,
 } from '../core/types';
 import { loadSampleRawFiles } from '../samples';
 import { getSample } from '../samples/manifest';
+import { notify } from './toast';
 
 export type Phase = 'idle' | 'ingesting' | 'parsing' | 'ready' | 'error';
 export type DrawerTab = 'defects' | 'blast' | 'contract';
-export type WorkspaceView = 'overview' | 'architecture' | 'risks' | 'repair' | 'timeline' | 'launch';
-export type ThemeId = 'gallery' | 'darkroom';
-export type OverlayId = 'none' | 'rules' | 'passport' | 'health' | 'guide' | 'palette' | 'source' | 'settings';
+export type { WorkspaceView } from './workspaceHistory';
+export type ThemeId = 'gallery' | 'darkroom' | 'system';
+export type OverlayId =
+  | 'none'
+  | 'rules'
+  | 'passport'
+  | 'health'
+  | 'guide'
+  | 'palette'
+  | 'source'
+  | 'settings'
+  | 'simulate'
+  | 'shortcuts';
 export type SupplyStatus = 'idle' | 'loading' | 'ready' | 'offline';
 export type SemanticStatus = 'idle' | 'running' | 'done' | 'error';
 export type SemanticAvailability = 'unknown' | 'checking' | 'available' | 'unavailable';
@@ -107,6 +125,11 @@ export interface AppState {
   progress: IngestProgress | null;
   error: string | null;
   selectedPath: string | null;
+  sourcePathOverride: string | null;
+  sourceLineOverride: number | null;
+  ruleFocus: string | null;
+  openSource(path: string, line?: number): void;
+  openRule(id: string): void;
   selectedPackageName: string | null;
   selectedFindingId: string | null;
   blast: BlastRadius | null;
@@ -129,6 +152,7 @@ export interface AppState {
   semanticCompression: { sourceChars: number; charCount: number; tokens: number } | null;
   contract: ContractView | null;
   contractStale: boolean;
+  repairSession: RepairSession | null;
   rulePreset: RulePresetId;
   healthSnapshot: HealthSnapshot | null;
   healthBaseline: HealthSnapshot | null;
@@ -161,6 +185,8 @@ export interface AppState {
   focusNode(path: string): void;
   focusPackage(name: string): void;
   setTab(tab: DrawerTab): void;
+  /** 清除当前选中的节点 / 风险与冲击波，回到全貌；Esc 的第二层。 */
+  clearSelection(): void;
   setSeverityFilter(value: Severity | 'all'): void;
   setCategoryFilter(value: FindingCategory | 'all'): void;
   toggleChecked(id: string): void;
@@ -173,6 +199,8 @@ export interface AppState {
   setOverlay(overlay: OverlayId): void;
   dismissError(): void;
   dismissDiagnostics(): void;
+  restoreRepairSession(): Promise<void>;
+  discardRepairSession(): void;
 }
 
 const EMPTY_LAYER_STATS: Record<LayerId, { files: number; loc: number; edges: number }> = {
@@ -184,10 +212,32 @@ const EMPTY_LAYER_STATS: Record<LayerId, { files: number; loc: number; edges: nu
 
 function initialTheme(): ThemeId {
   try {
-    return localStorage.getItem('vibelens.theme') === 'darkroom' ? 'darkroom' : 'gallery';
+    const saved = localStorage.getItem('vibelens.theme');
+    if (saved === 'darkroom' || saved === 'gallery' || saved === 'system') return saved;
   } catch {
-    return 'gallery';
+    /* 隐私模式下跟随系统 */
   }
+  return 'system';
+}
+
+export function resolvedTheme(preference: ThemeId): Exclude<ThemeId, 'system'> {
+  if (preference !== 'system') return preference;
+  return typeof window !== 'undefined' && window.matchMedia('(prefers-color-scheme: dark)').matches
+    ? 'darkroom'
+    : 'gallery';
+}
+
+export function toggledTheme(preference: ThemeId): Exclude<ThemeId, 'system'> {
+  return resolvedTheme(preference) === 'gallery' ? 'darkroom' : 'gallery';
+}
+
+export function applyThemePreference(preference: ThemeId): void {
+  if (typeof document === 'undefined') return;
+  const resolved = resolvedTheme(preference);
+  document.documentElement.dataset.theme = resolved;
+  document.documentElement.style.colorScheme = resolved === 'darkroom' ? 'dark' : 'light';
+  const meta = document.querySelector('meta[name="theme-color"]');
+  meta?.setAttribute('content', resolved === 'darkroom' ? '#0c0e11' : '#f4f3ee');
 }
 
 const VIEW_IDS: WorkspaceView[] = ['overview', 'architecture', 'risks', 'repair', 'timeline', 'launch'];
@@ -230,6 +280,9 @@ const INITIAL = {
   diagnostics: [] as string[],
   progress: null,
   error: null,
+  sourcePathOverride: null,
+  sourceLineOverride: null,
+  ruleFocus: null,
   selectedPath: null,
   selectedPackageName: null,
   selectedFindingId: null,
@@ -253,6 +306,7 @@ const INITIAL = {
   semanticCompression: null,
   contract: null,
   contractStale: false,
+  repairSession: null as RepairSession | null,
   rulePreset: 'full' as RulePresetId,
   healthSnapshot: null,
   healthBaseline: null,
@@ -294,14 +348,50 @@ function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : '未知错误';
 }
 
+function contractFromRepair(session: RepairSession): ContractView {
+  return {
+    targetId: session.contract.targetId,
+    label: session.contract.label,
+    contractId: session.contract.contractId,
+    specPath: session.contract.specPath,
+    rulesPath: session.contract.rulesPath,
+    skillPath: session.contract.skillPath,
+    artifacts: session.contract.artifacts,
+    summary: session.contract.summary,
+    generatedAt: session.generatedAt,
+  };
+}
+
+const compiledFrom = new WeakMap<SourceFile[], CompiledContract>();
+
+function withoutRawSecret(finding: Finding): Finding {
+  const scope = { ...finding.scope };
+  delete scope.literal;
+  return { ...finding, scope };
+}
+
 export const useAppStore = create<AppState>()((set, get) => ({
   ...INITIAL,
 
   async ingestRaw(descriptor, rawFiles, stripRoot, options = {}) {
+    const previous = get();
+    const previousRepair = previous.repairSession;
+    const sameRepairSource = Boolean(
+      previousRepair &&
+        previous.source &&
+        (descriptor.projectId ? previous.source.projectId === descriptor.projectId :
+          descriptor.sampleId ? previous.source.sampleId === descriptor.sampleId :
+          previous.source.kind === descriptor.kind && previous.source.label === descriptor.label),
+    );
+    const retainedRepair = sameRepairSource ? previousRepair : null;
     set({
       ...INITIAL,
+      // 外观偏好不属于项目状态：保留本次会话里切换过的主题，否则会与已写入 localStorage 的值不一致。
+      theme: previous.theme,
       phase: 'ingesting',
       source: descriptor,
+      repairSession: retainedRepair,
+      contract: retainedRepair ? contractFromRepair(retainedRepair) : null,
       progress: { label: '归一化源码', done: 0, total: rawFiles.length },
       diagnostics: [],
       tab: options.tab ?? 'defects',
@@ -312,6 +402,7 @@ export const useAppStore = create<AppState>()((set, get) => ({
       if (normalized.files.length === 0) {
         throw new Error('没有可分析的源码文件（已排除依赖目录、锁文件、二进制与超限文件）');
       }
+      const projectId = retainedRepair?.projectId ?? projectIdForSource(descriptor, normalized.files);
       const dependencies = collectDependencies(normalized.files);
 
       set({
@@ -321,13 +412,24 @@ export const useAppStore = create<AppState>()((set, get) => ({
         progress: { label: 'Worker 解析 AST', done: 0, total: normalized.files.length },
       });
 
-      const project = await parseFilesInWorker(normalized.files, (done, total) => {
-        set({ progress: { label: 'Worker 解析 AST', done, total } });
-      });
+      const [project, activeRepair] = await Promise.all([
+        parseFilesInWorker(normalized.files, (done, total) => {
+          if (get().files === normalized.files) set({ progress: { label: 'Worker 解析 AST', done, total } });
+        }),
+        retainedRepair ?? readRepairSession(projectId),
+      ]);
+      if (get().files !== normalized.files) return;
+      const historyAliases = [
+        ...new Set([projectIdForSource(descriptor, normalized.files), ...(activeRepair?.historyAliases ?? [])]),
+      ].filter((key) => key !== projectId);
+      const identifiedDescriptor: SourceDescriptor = { ...descriptor, projectId, historyAliases };
+      const savedPreset = retainedRepair ? previous.rulePreset : activeRepair?.baseline.preset;
+      const rulePreset: RulePresetId = savedPreset === 'security' || savedPreset === 'deploy-ready' ? savedPreset : 'full';
 
       const { graph, pathAliases, aliasSources } = buildArchitectureGraph(normalized.files, project.files, dependencies);
       set({ progress: { label: '规则扫描与建图', done: 0, total: 1 } });
-      const audit = runAudit(normalized.files, project.files);
+      ensureRulesRegistered();
+      const audit = runAudit(normalized.files, project.files, { ruleIds: resolvePresetRuleIds(rulePreset, ruleRegistry.list()) });
 
       const diagnostics = [...normalized.diagnostics, ...(options.notes ?? []), ...audit.errors];
       if (pathAliases > 0) {
@@ -336,12 +438,14 @@ export const useAppStore = create<AppState>()((set, get) => ({
       if (graph.unresolved.length > 0) diagnostics.push(`${graph.unresolved.length} 个相对导入未能解析为项目文件`);
       if (project.errors.length > 0) diagnostics.push(`${project.errors.length} 个文件存在 AST 解析告警`);
 
-      const targetPath =
-        options.selectPath && normalized.files.some((file) => file.path === options.selectPath)
-          ? options.selectPath
-          : null;
+      const bookmark = recentWorkspaces().find((item) => item.projectId === projectId);
+      const candidatePath = options.selectPath ?? bookmark?.path;
+      const targetPath = normalized.files.find((file) => file.path === candidatePath)?.path ?? null;
+      const rememberedFinding = !options.selectPath && bookmark?.finding
+        ? audit.findings.find((item) => item.id === bookmark.finding && item.file === targetPath)
+        : undefined;
       const targetFinding = targetPath
-        ? audit.findings.find((finding) => finding.file === targetPath) ?? null
+        ? rememberedFinding ?? (options.selectPath ? audit.findings.find((finding) => finding.file === targetPath) : null) ?? null
         : null;
       const selectedFinding = targetPath ? targetFinding : null;
       const selectedPath = targetPath ?? null;
@@ -351,8 +455,11 @@ export const useAppStore = create<AppState>()((set, get) => ({
 
       set({
         phase: 'ready',
-        source: { ...descriptor, detail: `${normalized.files.length} 文件 · ${dependencies.length} 依赖 · 端侧解析` },
+        source: { ...identifiedDescriptor, detail: `${normalized.files.length} 文件 · ${dependencies.length} 依赖 · 端侧解析` },
+        rulePreset,
         files: normalized.files,
+        repairSession: activeRepair,
+        contract: activeRepair ? contractFromRepair(activeRepair) : null,
         parsed: project.files,
         graph,
         dependencies,
@@ -370,9 +477,19 @@ export const useAppStore = create<AppState>()((set, get) => ({
         selectedFindingId: selectedFinding?.id ?? null,
         blast,
         tab: options.tab ?? 'defects',
-        view: initialView(),
+        view: options.selectPath || options.tab ? 'architecture' : bookmark?.view ?? initialView(),
+        severityFilter: bookmark?.severity ?? 'all',
+        categoryFilter: bookmark?.category ?? 'all',
       });
 
+      // 耗时操作要有结果反馈：分析完成时报告真实数量，阻断用警示语气。
+      const blockerCount = audit.findings.filter((finding) => finding.severity === 'blocker').length;
+      notify(
+        `分析完成 · ${normalized.files.length} 个文件 · ${audit.findings.length} 条发现${
+          graph.cycleComponentCount > 0 ? ` · ${graph.cycleComponentCount} 组循环` : ''
+        }`,
+        { tone: blockerCount > 0 ? 'warn' : 'ok', key: 'ingest' },
+      );
       void get().scanSupply();
       void get().checkSemanticAvailability();
     } catch (error) {
@@ -386,7 +503,12 @@ export const useAppStore = create<AppState>()((set, get) => ({
 
   async ingestDesktopProject(project) {
     await get().ingestRaw(
-      { kind: 'folder', label: `本地项目 · ${project.name}`, detail: '桌面伴生 · 实时监听' },
+      {
+        kind: 'folder',
+        label: `本地项目 · ${project.name}`,
+        detail: '桌面伴生 · 实时监听',
+        projectId: `desktop:${project.root.replace(/\\/g, '/')}`,
+      },
       project.files,
       false,
       {
@@ -447,7 +569,12 @@ export const useAppStore = create<AppState>()((set, get) => ({
         error: null,
       };
       await get().ingestRaw(
-        { kind: 'folder', label: `本地项目 · ${project.name}`, detail: '桌面伴生 · 实时监听' },
+        {
+          kind: 'folder',
+          label: `本地项目 · ${project.name}`,
+          detail: '桌面伴生 · 实时监听',
+          projectId: `desktop:${project.root.replace(/\\/g, '/')}`,
+        },
         project.files,
         false,
         {
@@ -643,6 +770,7 @@ export const useAppStore = create<AppState>()((set, get) => ({
           label: result.label,
           detail: '公开仓库 · 只读',
           repo: `${target.owner}/${target.repo}`,
+          projectId: `github:${target.owner}/${target.repo}@${result.ref}`,
         },
         result.files,
         false,
@@ -743,6 +871,7 @@ export const useAppStore = create<AppState>()((set, get) => ({
     set({ semanticStatus: 'running', semanticNotice: null, semanticStage: '构建 AST 预切片' });
     const filesRef = state.files;
     const availability = await checkDeepAuditAvailability();
+    if (get().files !== filesRef) return;
     set({
       semanticAvailability: availability.enabled ? 'available' : 'unavailable',
       semanticModel: availability.model ?? null,
@@ -752,6 +881,7 @@ export const useAppStore = create<AppState>()((set, get) => ({
         semanticStatus: 'idle',
         semanticNotice: '未配置服务端语义深诊代理，当前保持确定性引擎模式',
       });
+      notify('语义代理未配置，可继续使用本地分析。', { tone: 'neutral' });
       return;
     }
     try {
@@ -759,7 +889,7 @@ export const useAppStore = create<AppState>()((set, get) => ({
         state.files,
         state.parsed,
         state.graph,
-        state.findings,
+        state.staticFindings,
         state.source?.label ?? '未命名项目',
       );
       set({
@@ -791,8 +921,10 @@ export const useAppStore = create<AppState>()((set, get) => ({
         checkedIds: latest.checkedIds.filter((id) => findings.some((finding) => finding.id === id)),
         tab: 'defects',
       });
+      notify(`收到 ${semanticFindings.length} 条 AI 研判，详见风险中心。`, { tone: 'neutral' });
     } catch (error) {
       if (get().files !== filesRef) return;
+      notify('语义请求失败，可在更多菜单中重试。', { tone: 'danger' });
       set({
         semanticStatus: 'error',
         semanticStage: '',
@@ -813,15 +945,19 @@ export const useAppStore = create<AppState>()((set, get) => ({
       dependencies: state.dependencies,
       supplyDegraded: state.supplyStatus === 'offline',
       preset: state.rulePreset,
+      projectId: state.source?.projectId,
+      historyAliases: state.source?.historyAliases,
     });
     // 同一项目（路径集合指纹）只保留一份基线；重复接入固定对比上一次落盘结果。
-    const baseline =
+    const storedBaseline =
       state.healthBaseline && state.healthBaseline.key === snapshot.key
         ? state.healthBaseline
         : await readHealthSnapshot(snapshot.key);
+    const baseline = storedBaseline && (storedBaseline.projectId
+      ? storedBaseline.projectId === snapshot.projectId : storedBaseline.label === snapshot.label) ? storedBaseline : null;
     await writeHealthSnapshot(snapshot);
     await appendHealthHistory(snapshot);
-    if (get().files.length === 0 || get().source?.label !== snapshot.label) return;
+    if (get().files !== state.files || get().findings !== state.findings) return;
     set({
       healthSnapshot: snapshot,
       healthBaseline: baseline,
@@ -829,6 +965,43 @@ export const useAppStore = create<AppState>()((set, get) => ({
       healthDiff: compare && baseline ? diffSnapshots(baseline, snapshot) : state.healthDiff,
       healthDismissed: compare ? false : state.healthDismissed,
     });
+
+    const latest = get();
+    const session = latest.repairSession;
+    if (!session || session.projectId !== snapshot.projectId || compiledFrom.get(latest.files) === session.contract) return;
+    const needsSupply = latest.dependencies.length > 0 || session.baselineFindings.some((finding) => finding.origin === 'supply');
+    const supplyEvidence: EvidenceState = !needsSupply
+      ? 'not-required'
+      : latest.supplyStatus === 'ready'
+        ? 'ready'
+        : latest.supplyStatus === 'offline'
+          ? 'degraded'
+          : 'pending';
+    const needsSemantic = session.baselineFindings.some((finding) => finding.origin === 'semantic');
+    const semanticEvidence: EvidenceState = !needsSemantic
+      ? 'not-required'
+      : latest.semanticStatus === 'done'
+        ? 'done'
+        : 'pending';
+    const verification = verifyRepair({
+      baselineFindings: session.baselineFindings,
+      baselineProjectFindingIds: session.baseline.findingIds,
+      baselineFindingCount: session.baseline.findings,
+      baselinePaths: session.baseline.filePaths,
+      currentFindings: latest.findings.filter(finding => finding.origin !== 'semantic' || needsSemantic),
+      baselineFiles: [],
+      currentFiles: latest.files,
+      frozen: [...session.frozen, ...(session.otherReadOnly ?? [])],
+      baselinePreset: session.baseline.preset,
+      currentPreset: latest.rulePreset,
+      baselineReadiness: session.baseline.readiness,
+      currentReadiness: snapshot.readiness,
+      supplyEvidence,
+      semanticEvidence,
+    });
+    const updated: RepairSession = { ...session, verification, updatedAt: snapshot.capturedAt };
+    set({ repairSession: updated });
+    void writeRepairSession(updated);
   },
 
   setRulePreset(preset) {
@@ -864,8 +1037,16 @@ export const useAppStore = create<AppState>()((set, get) => ({
     set({ healthDismissed: true });
   },
 
+  openSource(path, line) {
+    if (get().files.some((file) => file.path === path)) set({ overlay: 'source', sourcePathOverride: path, sourceLineOverride: line && Number.isInteger(line) && line > 0 ? line : null, ruleFocus: null });
+  },
+
+  openRule(id) {
+    set({ overlay: 'rules', ruleFocus: id, sourcePathOverride: null, sourceLineOverride: null });
+  },
+
   setOverlay(overlay) {
-    set({ overlay });
+    set({ overlay, sourcePathOverride: null, sourceLineOverride: null, ruleFocus: null });
   },
 
   setView(view) {
@@ -883,12 +1064,13 @@ export const useAppStore = create<AppState>()((set, get) => ({
     } catch {
       /* 隐私模式下只保留当前会话 */
     }
-    if (typeof document !== 'undefined') document.documentElement.dataset.theme = theme;
+    applyThemePreference(theme);
     set({ theme });
   },
 
   reset() {
-    set({ ...INITIAL });
+    // 返回首页不改变外观偏好，理由同 ingestRaw。
+    set({ ...INITIAL, theme: get().theme });
   },
 
   focusFinding(id, options = {}) {
@@ -949,6 +1131,12 @@ export const useAppStore = create<AppState>()((set, get) => ({
     set({ tab });
   },
 
+  clearSelection() {
+    const state = get();
+    if (!state.selectedPath && !state.selectedPackageName && !state.selectedFindingId && !state.blast) return;
+    set({ selectedPath: null, selectedPackageName: null, selectedFindingId: null, blast: null });
+  },
+
   setSeverityFilter(value) {
     set({ severityFilter: value });
   },
@@ -980,7 +1168,13 @@ export const useAppStore = create<AppState>()((set, get) => ({
     const state = get();
     const selected = state.findings.filter((finding) => state.checkedIds.includes(finding.id));
     if (selected.length === 0) {
-      set({ error: '至少勾选一条缺陷才能编译契约', tab: 'contract' });
+      // 没有勾选不是错误：告诉用户下一步去哪里，而不是弹一条全局错误。
+      notify('还没有勾选风险，无法编译契约', {
+        tone: 'warn',
+        key: 'compile-empty',
+        action: { label: '去风险中心勾选', run: () => get().setView('risks') },
+      });
+      set({ tab: 'contract' });
       return;
     }
     ensureProvidersRegistered();
@@ -992,7 +1186,7 @@ export const useAppStore = create<AppState>()((set, get) => ({
     try {
       const generatedAt = new Date().toISOString();
       const semantic: SemanticAuditBundle | undefined =
-        state.semanticStatus === 'done'
+        state.semanticStatus === 'done' && selected.some(finding => finding.origin === 'semantic')
           ? {
               model: state.semanticModel ?? undefined,
               nodeRoles: state.semanticRoles,
@@ -1011,26 +1205,79 @@ export const useAppStore = create<AppState>()((set, get) => ({
         semantic,
       };
       const compiled = compiler.compile(input);
+      compiledFrom.set(state.files, compiled);
+      const projectId = state.source?.projectId ?? projectIdForSource(
+        state.source ?? { kind: 'folder', label: '未命名项目', detail: '' },
+        state.files,
+      );
+      const baseline = computeHealthSnapshot({
+        label: state.source?.label ?? '未命名项目',
+        files: state.files,
+        graph: state.graph,
+        findings: state.findings,
+        dependencies: state.dependencies,
+        supplyDegraded: state.supplyStatus === 'offline',
+        preset: state.rulePreset,
+        projectId,
+        historyAliases: state.source?.historyAliases,
+      });
+      const scope = aggregateBlastRadius(selected, state.graph, state.files);
+      const fileByPath = new Map(state.files.map((file) => [file.path, file]));
+      const scopedPaths = new Set([...scope.targets, ...scope.frozen].map(item => item.path));
+      const session: RepairSession = {
+        version: 1,
+        projectId,
+        contract: compiled,
+        generatedAt,
+        updatedAt: generatedAt,
+        baseline,
+        baselineFindings: selected.map(withoutRawSecret),
+        scope: { targets: scope.targets, frozen: scope.frozen },
+        otherReadOnly: state.files.filter(file => !scopedPaths.has(file.path)).map(file => ({ path: file.path, hash: fnv1a(file.content) })),
+        frozen: scope.frozen.map((item) => ({
+          path: item.path,
+          hash: fnv1a(fileByPath.get(item.path)?.content ?? ''),
+        })),
+        historyAliases: [...new Set([baseline.key, ...(state.source?.historyAliases ?? [])])],
+        verification: null,
+      };
       set({
-        contract: {
-          targetId: compiled.targetId,
-          label: compiled.label,
-          contractId: compiled.contractId,
-          specPath: compiled.specPath,
-          rulesPath: compiled.rulesPath,
-          skillPath: compiled.skillPath,
-          artifacts: compiled.artifacts,
-          summary: compiled.summary,
-          generatedAt,
-        },
+        repairSession: session,
+        contract: contractFromRepair(session),
         contractStale: false,
         tab: 'contract',
         view: 'repair',
         error: null,
       });
+      void writeRepairSession(session);
+      notify(
+        `契约已编译 · ${compiled.summary.findings} 条风险 · ${compiled.summary.targets} 个手术靶点 · ${compiled.summary.frozen} 个冻结文件`,
+        { tone: 'ok', key: 'compile' },
+      );
     } catch (error) {
       set({ error: errorMessage(error) });
+      notify(`契约编译失败：${errorMessage(error)}`, { tone: 'danger', key: 'compile' });
     }
+  },
+
+  async restoreRepairSession() {
+    const state = get();
+    const projectId = state.source?.projectId;
+    if (!projectId || state.repairSession) return;
+    const session = await readRepairSession(projectId);
+    const current = get();
+    if (!session || current.source?.projectId !== projectId || current.repairSession) return;
+    set({
+      repairSession: session,
+      contract: contractFromRepair(session),
+      contractStale: false,
+    });
+  },
+
+  discardRepairSession() {
+    const session = get().repairSession;
+    if (session) void clearRepairSession(session.projectId);
+    set({ repairSession: null, contract: null, contractStale: false });
   },
 
   dismissError() {
@@ -1041,3 +1288,14 @@ export const useAppStore = create<AppState>()((set, get) => ({
     set({ diagnostics: [] });
   },
 }));
+
+// Persist only navigation metadata after a successful analysis or an actual navigation change.
+useAppStore.subscribe((state, previous) => {
+  if (state.phase !== 'ready' || !state.source?.projectId) return;
+  if (previous.phase === 'ready' && previous.source === state.source && previous.view === state.view &&
+      previous.selectedPath === state.selectedPath && previous.selectedFindingId === state.selectedFindingId &&
+      previous.severityFilter === state.severityFilter && previous.categoryFilter === state.categoryFilter) return;
+  const { projectId, label, kind, sampleId, repo } = state.source;
+  rememberWorkspace({ projectId, label, kind, sampleId, repo, view: state.view, path: state.selectedPath,
+    finding: state.selectedFindingId, severity: state.severityFilter, category: state.categoryFilter });
+});

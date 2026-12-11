@@ -20,7 +20,6 @@ export function InspectorDrawer() {
           aria-selected={tab === 'defects'}
           onClick={() => setTab('defects')}
         >
-          <span className="tab-index">01</span>
           缺陷溯源
           <span className="tab-count" key={`findings-${findings.length}`}>
             {findings.length}
@@ -33,7 +32,6 @@ export function InspectorDrawer() {
           aria-selected={tab === 'blast'}
           onClick={() => setTab('blast')}
         >
-          <span className="tab-index">02</span>
           冲击波
           <span className="tab-count" key={`blast-${blast ? blast.score : 'none'}`}>
             {blast ? blast.score : '—'}
@@ -46,7 +44,6 @@ export function InspectorDrawer() {
           aria-selected={tab === 'contract'}
           onClick={() => setTab('contract')}
         >
-          <span className="tab-index">03</span>
           契约编译
           <span className="tab-count" key={`checked-${checkedIds.length}`}>
             {checkedIds.length}

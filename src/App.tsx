@@ -1,31 +1,37 @@
-import { useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import type {
   CSSProperties,
   KeyboardEvent as ReactKeyboardEvent,
   PointerEvent as ReactPointerEvent,
 } from 'react';
-import { getSample, SAMPLE_PROJECTS } from './samples/manifest';
-import { useAppStore } from './state/store';
+import { getSample } from './samples/manifest';
+import { applyThemePreference, useAppStore } from './state/store';
 import type { DrawerTab } from './state/store';
+import { useGlobalShortcuts } from './state/useGlobalShortcuts';
 import { AccessBar } from './components/AccessBar';
 import { ClickPulse } from './components/ClickPulse';
-import { CommandPalette } from './components/CommandPalette';
+import { ContextMenuHost } from './components/ContextMenu';
 import { GraphView } from './components/GraphView';
 import { GuideOverlay, GUIDE_STORAGE_KEY } from './components/GuideOverlay';
 import { HealthBanner } from './components/HealthBanner';
-import { HealthOverlay } from './components/HealthOverlay';
 import { InspectorDrawer } from './components/InspectorDrawer';
-import { PassportOverlay } from './components/PassportOverlay';
-import { RulesDrawer } from './components/RulesDrawer';
-import { SettingsOverlay } from './components/SettingsOverlay';
-import { SourceLensOverlay } from './components/SourceLensOverlay';
 import { StatusBar } from './components/StatusBar';
+import { ChordHint, ToastHost } from './components/ToastHost';
 import { LaunchView } from './components/workspace/LaunchView';
 import { OverviewView } from './components/workspace/OverviewView';
 import { RepairStudio } from './components/workspace/RepairStudio';
 import { RiskCenter } from './components/workspace/RiskCenter';
 import { TimelineView } from './components/workspace/TimelineView';
 import { WorkspaceRail } from './components/workspace/WorkspaceRail';
+
+const SourceLensOverlay = lazy(() => import('./components/SourceLensOverlay').then((module) => ({ default: module.SourceLensOverlay })));
+const CommandPalette = lazy(() => import('./components/CommandPalette').then((module) => ({ default: module.CommandPalette })));
+const RulesDrawer = lazy(() => import('./components/RulesDrawer').then((module) => ({ default: module.RulesDrawer })));
+const SimulationPanel = lazy(() => import('./components/SimulationPanel').then((module) => ({ default: module.SimulationPanel })));
+const SettingsOverlay = lazy(() => import('./components/SettingsOverlay').then((module) => ({ default: module.SettingsOverlay })));
+const ShortcutHelp = lazy(() => import('./components/ShortcutHelp').then((module) => ({ default: module.ShortcutHelp })));
+const PassportOverlay = lazy(() => import('./components/PassportOverlay').then((module) => ({ default: module.PassportOverlay })));
+const HealthOverlay = lazy(() => import('./components/HealthOverlay').then((module) => ({ default: module.HealthOverlay })));
 
 function parseTab(value: string | null): DrawerTab | undefined {
   return value === 'defects' || value === 'blast' || value === 'contract' ? value : undefined;
@@ -35,26 +41,18 @@ function hasFiles(dataTransfer: DataTransfer | null): boolean {
   return Boolean(dataTransfer && Array.from(dataTransfer.types).includes('Files'));
 }
 
-function isTypingTarget(target: EventTarget | null): boolean {
-  const element = target as HTMLElement | null;
-  if (!element) return false;
-  return (
-    element.tagName === 'INPUT' ||
-    element.tagName === 'TEXTAREA' ||
-    element.tagName === 'SELECT' ||
-    element.isContentEditable
-  );
-}
-
 export default function App() {
   const loadSample = useAppStore((state) => state.loadSample);
   const ingestDrop = useAppStore((state) => state.ingestDrop);
   const phase = useAppStore((state) => state.phase);
+  const error = useAppStore((state) => state.error);
+  const dismissError = useAppStore((state) => state.dismissError);
   const files = useAppStore((state) => state.files);
   const overlay = useAppStore((state) => state.overlay);
   const setOverlay = useAppStore((state) => state.setOverlay);
   const findings = useAppStore((state) => state.findings);
   const view = useAppStore((state) => state.view);
+  const theme = useAppStore((state) => state.theme);
   const applyDesktopChanges = useAppStore((state) => state.applyDesktopChanges);
   const ingestDesktopProject = useAppStore((state) => state.ingestDesktopProject);
   const [dragging, setDragging] = useState(false);
@@ -73,9 +71,20 @@ export default function App() {
   const dragDepth = useRef(0);
   const hasProject = phase === 'ready' && files.length > 0;
 
+  useGlobalShortcuts();
+
   useEffect(() => {
     if (!hasProject) setPane('canvas');
   }, [hasProject]);
+
+  useEffect(() => {
+    applyThemePreference(theme);
+    if (theme !== 'system') return;
+    const media = window.matchMedia('(prefers-color-scheme: dark)');
+    const onChange = () => applyThemePreference('system');
+    media.addEventListener('change', onChange);
+    return () => media.removeEventListener('change', onChange);
+  }, [theme]);
 
   const resizeDrawer = (width: number): void => {
     const next = Math.round(Math.min(640, Math.max(340, width)));
@@ -200,35 +209,6 @@ export default function App() {
   }, [ingestDrop]);
 
   useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return;
-      if (isTypingTarget(event.target)) return;
-      if (event.key === 'Escape') {
-        setOverlay('none');
-        return;
-      }
-      if (event.key === '1' || event.key === '2' || event.key === '3') {
-        const sample = SAMPLE_PROJECTS[Number(event.key) - 1];
-        if (sample) void loadSample(sample.id);
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [loadSample, setOverlay]);
-
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
-        event.preventDefault();
-        const current = useAppStore.getState().overlay;
-        setOverlay(current === 'palette' ? 'none' : 'palette');
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [setOverlay]);
-
-  useEffect(() => {
     if (phase !== 'ready' || guideShown.current) return;
     guideShown.current = true;
     let seen = false;
@@ -248,6 +228,9 @@ export default function App() {
     >
       <AccessBar />
       <HealthBanner />
+      {error && hasProject && view !== 'architecture' && <div className="banner error" role="alert">
+        <span className="banner-text">{error}</span><button className="banner-close" type="button" onClick={dismissError}>关闭</button>
+      </div>}
       {hasProject ? (
         <main className="workspace-view">
           <WorkspaceRail />
@@ -314,6 +297,7 @@ export default function App() {
         </nav>
       )}
       <StatusBar />
+      <Suspense fallback={<div className="overlay-pending" role="status">正在打开面板…</div>}>
       {overlay === 'rules' && <RulesDrawer />}
       {overlay === 'passport' && <PassportOverlay />}
       {overlay === 'health' && <HealthOverlay />}
@@ -321,6 +305,9 @@ export default function App() {
       {overlay === 'palette' && <CommandPalette onClose={() => setOverlay('none')} />}
       {overlay === 'source' && <SourceLensOverlay />}
       {overlay === 'settings' && <SettingsOverlay />}
+      {overlay === 'simulate' && <SimulationPanel />}
+      {overlay === 'shortcuts' && <ShortcutHelp />}
+      </Suspense>
       {dragging && (
         <div className="drop-overlay">
           <div className="msg">
@@ -330,6 +317,9 @@ export default function App() {
         </div>
       )}
       <ClickPulse />
+      <ToastHost />
+      <ChordHint />
+      <ContextMenuHost />
     </div>
   );
 }

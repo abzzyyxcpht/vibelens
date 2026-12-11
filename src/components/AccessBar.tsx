@@ -1,12 +1,16 @@
 import { useEffect, useRef, useState } from 'react';
 import type { ChangeEvent, FormEvent, InputHTMLAttributes } from 'react';
 import { presetLabel } from '../core/audit/presets';
+import { formatKeys } from '../core/shortcuts';
 import { formatBytes, formatNumber } from '../core/utils/hash';
 import { SAMPLE_PROJECTS } from '../samples/manifest';
-import { useAppStore } from '../state/store';
+import { resolvedTheme, toggledTheme, useAppStore } from '../state/store';
+import { Icon } from './icons';
 import { BrandMark } from './BrandMark';
 
 const directoryProps = { webkitdirectory: '', directory: '' } as unknown as InputHTMLAttributes<HTMLInputElement>;
+/** 顶栏里的命令面板键帽：Windows / Linux 显示 Ctrl+K，macOS 显示 ⌘K。 */
+const PALETTE_KEYS = formatKeys('Ctrl+K');
 
 /** 分享链接里的 ?repo= 只用于预填表单，页面加载时不会自动发起网络请求。 */
 function initialRepoInput(): string {
@@ -100,9 +104,9 @@ export function AccessBar() {
 
   const onFolder = async (event: ChangeEvent<HTMLInputElement>) => {
     const list = event.target.files;
-    event.target.value = '';
     closeMenu();
     if (list && list.length > 0) await ingestFolder(list);
+    event.target.value = '';
   };
 
   const onZip = async (event: ChangeEvent<HTMLInputElement>) => {
@@ -134,11 +138,11 @@ export function AccessBar() {
       ? '服务端未配置深诊代理：Layer 0 仍可完整使用'
       : semanticAvailability === 'checking'
         ? '正在检查深诊代理可用性'
-        : 'AST 预切片后请求同源代理，源码不上传';
+        : '联网发送文件路径、结构计数和规则位置，源码留在本机';
 
   return (
     <header
-      className="access-bar v3"
+      className="access-bar"
       onDoubleClick={(event) => {
         const target = event.target as HTMLElement;
         if (target.closest('button, input, a, .project-switch, .window-controls')) return;
@@ -316,11 +320,11 @@ export function AccessBar() {
         <button
           className="icon-btn palette-btn"
           type="button"
-          title="命令面板 (Ctrl+K)"
+          title={`命令面板 (${PALETTE_KEYS})`}
           aria-label="命令面板"
           onClick={() => setOverlay('palette')}
         >
-          ⌘K
+          <Icon name="search" /><span>全局搜索</span><kbd>{PALETTE_KEYS}</kbd>
         </button>
         <button
           className="icon-btn demo-btn"
@@ -334,12 +338,12 @@ export function AccessBar() {
         <button
           className="icon-btn theme-btn"
           type="button"
-          title={theme === 'gallery' ? '切换到暗室主题' : '切换到画廊主题'}
+          title={resolvedTheme(theme) === 'gallery' ? '切换到暗室主题' : '切换到画廊主题'}
           aria-label="切换主题"
-          onClick={() => setTheme(theme === 'gallery' ? 'darkroom' : 'gallery')}
+          onClick={() => setTheme(toggledTheme(theme))}
         >
-          <i className={`theme-swatch ${theme}`} aria-hidden="true" />
-          <span className="theme-label">{theme === 'gallery' ? '深色' : '浅色'}</span>
+          <i className={`theme-swatch ${resolvedTheme(theme)}`} aria-hidden="true" />
+          <span className="theme-label">{resolvedTheme(theme) === 'gallery' ? '深色' : '浅色'}</span>
         </button>
         <button
           className={`icon-btn more-btn${menu === 'more' ? ' open' : ''}`}
@@ -393,6 +397,29 @@ export function AccessBar() {
             <button
               type="button"
               role="menuitem"
+              disabled={!ready || semanticStatus === 'running'}
+              title={semanticHint}
+              onClick={() => {
+                closeMenu();
+                void runSemanticAudit();
+              }}
+            >
+              <span>{semanticLabel}</span>
+              <span className="menu-caption">
+                {semanticStatus === 'done'
+                  ? '已完成'
+                  : semanticStatus === 'running'
+                    ? '进行中'
+                    : semanticStatus === 'error'
+                      ? '失败'
+                      : semanticAvailability === 'unavailable'
+                        ? '未配置'
+                        : '联网 · 脱敏摘要'}
+              </span>
+            </button>
+            <button
+              type="button"
+              role="menuitem"
               onClick={() => {
                 closeMenu();
                 setOverlay('settings');
@@ -406,11 +433,11 @@ export function AccessBar() {
               role="menuitem"
               onClick={() => {
                 closeMenu();
-                setTheme(theme === 'gallery' ? 'darkroom' : 'gallery');
+                setTheme(toggledTheme(theme));
               }}
             >
-              <span>{theme === 'gallery' ? '切换到暗室主题' : '切换到画廊主题'}</span>
-              <span className="menu-caption">{theme === 'gallery' ? 'Darkroom' : 'Gallery'}</span>
+              <span>{resolvedTheme(theme) === 'gallery' ? '切换到暗室主题' : '切换到画廊主题'}</span>
+              <span className="menu-caption">{resolvedTheme(theme) === 'gallery' ? 'Darkroom' : 'Gallery'}</span>
             </button>
             <div className="menu-keys">
               <span className="popover-section">快捷键</span>
@@ -432,32 +459,10 @@ export function AccessBar() {
         <span className="action-sep" aria-hidden="true" />
 
         <button
-          className={`btn semantic-btn${semanticStatus === 'done' ? ' done' : ''}`}
-          type="button"
-          disabled={!ready || semanticStatus === 'running'}
-          title={semanticHint}
-          onClick={() => void runSemanticAudit()}
-        >
-          <i
-            className={`btn-led ${
-              semanticStatus === 'running'
-                ? 'running'
-                : semanticStatus === 'done'
-                  ? 'done'
-                  : semanticStatus === 'error'
-                    ? 'error'
-                    : semanticAvailability === 'unavailable'
-                      ? 'off'
-                      : 'idle'
-            }`}
-            aria-hidden="true"
-          />
-          {semanticLabel}
-        </button>
-        <button
           className="btn primary"
           type="button"
           disabled={!ready}
+          hidden={!ready}
           title={checkedIds.length > 0 ? `编译 ${checkedIds.length} 项已勾选修复的 TRAE 契约` : '先在缺陷列表勾选修复项'}
           onClick={() => {
             if (checkedIds.length > 0) compileContract();
@@ -467,7 +472,7 @@ export function AccessBar() {
             }
           }}
         >
-          导出契约
+          {checkedIds.length ? '编译契约' : '修复工作台'}
           {checkedIds.length > 0 && <span className="btn-badge mono">{checkedIds.length}</span>}
         </button>
         {desktopAvailable && (
@@ -479,7 +484,7 @@ export function AccessBar() {
               onClick={() => void window.vibelens?.windowControl('minimize')}
             >
               <svg viewBox="0 0 12 12" fill="none" aria-hidden="true">
-                <path d="M2.2 6h7.6" />
+                <path d="M1.5 6h9" />
               </svg>
             </button>
             <button
@@ -493,11 +498,11 @@ export function AccessBar() {
               <svg viewBox="0 0 12 12" fill="none" aria-hidden="true">
                 {maximized ? (
                   <>
-                    <rect x="3.4" y="2.2" width="6.2" height="6.2" rx="0.6" />
-                    <path d="M2.3 4.1v5.6h5.6" />
+                    <rect x="3.6" y="1.6" width="6.8" height="6.8" rx="0.8" />
+                    <path d="M1.6 4.4v6h6" />
                   </>
                 ) : (
-                  <rect x="2.4" y="2.4" width="7.2" height="7.2" rx="0.7" />
+                  <rect x="1.6" y="1.6" width="8.8" height="8.8" rx="0.8" />
                 )}
               </svg>
             </button>
@@ -509,15 +514,15 @@ export function AccessBar() {
               onClick={() => void window.vibelens?.windowControl('close')}
             >
               <svg viewBox="0 0 12 12" fill="none" aria-hidden="true">
-                <path d="M2.6 2.6l6.8 6.8M9.4 2.6l-6.8 6.8" />
+                <path d="M2 2l8 8M10 2l-8 8" />
               </svg>
             </button>
           </div>
         )}
       </div>
 
-      <input ref={folderRef} type="file" multiple hidden {...directoryProps} onChange={onFolder} />
-      <input ref={zipRef} type="file" accept=".zip,application/zip" hidden onChange={onZip} />
+      <input ref={folderRef} id="open-project-folder" type="file" multiple hidden {...directoryProps} onChange={onFolder} />
+      <input ref={zipRef} id="open-project-zip" type="file" accept=".zip,application/zip" hidden onChange={onZip} />
 
       {menu !== 'none' && <button className="menu-scrim" type="button" aria-label="关闭菜单" onClick={closeMenu} />}
     </header>

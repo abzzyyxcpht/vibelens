@@ -24,6 +24,8 @@ export function RulesDrawer() {
   const setRulePreset = useAppStore((state) => state.setRulePreset);
   const staticFindings = useAppStore((state) => state.staticFindings);
   const setOverlay = useAppStore((state) => state.setOverlay);
+  const ruleFocus = useAppStore((state) => state.ruleFocus);
+  const [query, setQuery] = useState(ruleFocus ?? '');
   const [tick, setTick] = useState(0);
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -49,6 +51,7 @@ export function RulesDrawer() {
     return map;
   }, [staticFindings]);
 
+  const matchingRules = rules.filter((rule) => [rule.id, rule.title, rule.category].join(' ').toLowerCase().includes(query.trim().toLowerCase()));
   const activeCount = rules.filter((rule) => ruleMatchesPreset(rulePreset, rule)).length;
 
   const onImport = async (event: ChangeEvent<HTMLInputElement>) => {
@@ -81,7 +84,7 @@ export function RulesDrawer() {
       wide
       onClose={close}
     >
-      <section className="vl-rules-section">
+      <section hidden={Boolean(ruleFocus && query)} className="vl-rules-section">
         <h3>预设规则集</h3>
         <div className="vl-preset-grid">
           {RULE_PRESETS.map((preset) => (
@@ -100,7 +103,7 @@ export function RulesDrawer() {
         <p className="vl-muted">切换规则集会立即重跑静态规则，供应链与语义深诊结果保持不变。</p>
       </section>
 
-      <section className="vl-rules-section">
+      <section hidden={Boolean(ruleFocus && query)} className="vl-rules-section">
         <h3>自定义规则包</h3>
         <div className="vl-rule-actions">
           <button className="btn" type="button" onClick={() => fileRef.current?.click()}>
@@ -138,14 +141,15 @@ export function RulesDrawer() {
 
       <section className="vl-rules-section">
         <h3>规则清单</h3>
+        <input className="text-input rule-search" type="search" aria-label="查找规则" placeholder="按编号、标题或类别查找规则" value={query} onChange={(event) => setQuery(event.target.value)} />
         <ul className="vl-rule-list">
-          {rules.map((rule) => {
+          {matchingRules.map((rule) => {
             const enabled = ruleMatchesPreset(rulePreset, rule);
             const count = hits.get(rule.id) ?? 0;
             return (
               <li key={rule.id} className={enabled ? '' : 'off'}>
                 <span className="vl-rule-id mono">{rule.id}</span>
-                <span className="vl-rule-title">{rule.title}</span>
+                <span className="vl-rule-title">{rule.title}{query && <small>{rule.description}</small>}</span>
                 <span className="vl-rule-meta mono">
                   {SEVERITY_LABEL[rule.severity] ?? rule.severity} · {rule.category} · 命中 {count}
                 </span>
@@ -153,6 +157,7 @@ export function RulesDrawer() {
             );
           })}
         </ul>
+        {!matchingRules.length && <p className="vl-muted">没有匹配的规则。</p>}
       </section>
     </OverlayShell>
   );

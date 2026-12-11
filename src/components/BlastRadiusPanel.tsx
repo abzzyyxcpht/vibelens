@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { LAYER_LABEL } from '../core/types';
+import { LAYER_LABEL, SEVERITY_LABEL } from '../core/types';
 import { formatNumber } from '../core/utils/hash';
 import { useAppStore } from '../state/store';
 import { EndpointProbe } from './EndpointProbe';
@@ -16,6 +16,8 @@ export function BlastRadiusPanel() {
   const focusNode = useAppStore((state) => state.focusNode);
   const setChecked = useAppStore((state) => state.setChecked);
   const setTab = useAppStore((state) => state.setTab);
+  const openSource = useAppStore((state) => state.openSource);
+  const setView = useAppStore((state) => state.setView);
 
   const selectedFinding = useMemo(
     () => findings.find((finding) => finding.id === selectedFindingId) ?? null,
@@ -76,18 +78,22 @@ export function BlastRadiusPanel() {
             {isPackage
               ? `${packageEvidence?.ecosystem ?? blast.ecosystem} · ${packageEvidence?.requestedVersion ?? '未声明版本'} → ${
                   packageEvidence?.resolvedVersion ?? 'unknown'
-                } · 直接 import ${blast.directImporters.length}`
-              : `${targetNode ? LAYER_LABEL[targetNode.layer] : '未知层'} · ${targetNode?.loc ?? 0} 行 · IN ${
-                  targetNode?.fanIn ?? 0
-                } OUT ${targetNode?.fanOut ?? 0}`}
+                } · ${blast.directImporters.length} 个直接引用文件`
+              : `${targetNode ? LAYER_LABEL[targetNode.layer] : '未知层'} · ${targetNode?.loc ?? 0} 行`}
           </div>
-          {selectedFinding && <div className="finding-title">{selectedFinding.title}</div>}
+          {selectedFinding && <div className="finding-title">
+            {selectedFinding.origin === 'semantic' ? 'AI 建议 · ' : ''}{selectedFinding.title}
+          </div>}
           {semanticRole && <div className="semantic-note-block">AI 语义：{semanticRole}</div>}
+          <div className="blast-context-actions">
+            {!isPackage && <button type="button" className="btn tiny" onClick={() => openSource(blast.targetPath, selectedFinding?.line)}>查看源码</button>}
+            {selectedFinding && <button type="button" className="btn tiny" onClick={() => setView('risks')}>查看风险证据</button>}
+          </div>
         </div>
 
         <div className="score-row">
-          <span className="score-label">Impact</span>
-          <div className="score-bar">
+          <span className="score-label">影响指数</span>
+          <div className="score-bar" aria-hidden="true">
             {Array.from({ length: 10 }, (_, index) => (
               <span
                 key={index}
@@ -98,34 +104,38 @@ export function BlastRadiusPanel() {
           <span className="score-value">{blast.score}</span>
         </div>
 
-        <div className="metric-grid">
-          <div className="metric">
-            <div className="metric-label">波及文件</div>
-            <div className="metric-value">{formatNumber(blast.metrics.affectedFiles)}</div>
-          </div>
-          <div className="metric">
-            <div className="metric-label">影响行数</div>
-            <div className="metric-value">{formatNumber(blast.metrics.affectedLoc)}</div>
-          </div>
-          <div className="metric">
-            <div className="metric-label">跨层边</div>
-            <div className="metric-value">{formatNumber(blast.metrics.crossLayerEdges)}</div>
-          </div>
-          <div className="metric">
-            <div className="metric-label">外部契约</div>
-            <div className="metric-value">{formatNumber(blast.metrics.externalContracts)}</div>
-          </div>
-          <div className="metric">
-            <div className="metric-label">环内文件</div>
-            <div className="metric-value">{formatNumber(blast.metrics.cycleMembers)}</div>
-          </div>
-          <div className="metric">
-            <div className="metric-label">扇入 / 扇出</div>
-            <div className="metric-value">
-              {blast.metrics.fanIn}/{blast.metrics.fanOut}
+        <p className="blast-impact-summary">{blast.directImporters.length} 个文件直接引用此{isPackage ? '依赖包' : '文件'}，另有 {blast.transitiveImporters.length} 个文件通过其他模块引用它。</p>
+        <details className="blast-metrics-detail">
+          <summary>影响范围 · {blast.metrics.affectedFiles} 个文件</summary>
+          <div className="metric-grid">
+            <div className="metric">
+              <div className="metric-label">波及文件</div>
+              <div className="metric-value">{formatNumber(blast.metrics.affectedFiles)}</div>
+            </div>
+            <div className="metric">
+              <div className="metric-label">影响行数</div>
+              <div className="metric-value">{formatNumber(blast.metrics.affectedLoc)}</div>
+            </div>
+            <div className="metric">
+              <div className="metric-label">跨层边</div>
+              <div className="metric-value">{formatNumber(blast.metrics.crossLayerEdges)}</div>
+            </div>
+            <div className="metric">
+              <div className="metric-label">外部契约</div>
+              <div className="metric-value">{formatNumber(blast.metrics.externalContracts)}</div>
+            </div>
+            <div className="metric">
+              <div className="metric-label">环内文件</div>
+              <div className="metric-value">{formatNumber(blast.metrics.cycleMembers)}</div>
+            </div>
+            <div className="metric">
+              <div className="metric-label">扇入 / 扇出</div>
+              <div className="metric-value">
+                {blast.metrics.fanIn}/{blast.metrics.fanOut}
+              </div>
             </div>
           </div>
-        </div>
+        </details>
 
         {routes.length > 0 && (
           <>
@@ -151,17 +161,17 @@ export function BlastRadiusPanel() {
           <>
             <div className="section-head">
               <h3>供应链证据</h3>
-              <span>{packageEvidence?.sources.join(' / ') || 'WAITING'}</span>
+              <span>{packageEvidence?.sources.join(' / ') || '等待核验'}</span>
             </div>
             {packageEvidence ? (
               <div className="supply-panel">
                 <div className="supply-meta">
                   <span className={`stamp ${packageEvidence.risk === 'blocker' ? 'blocker' : packageEvidence.risk === 'warning' ? 'warning' : packageEvidence.risk === 'ok' ? 'ok' : 'missing'}`}>
-                    {packageEvidence.risk.toUpperCase()}
+                    {packageEvidence.risk === 'blocker' || packageEvidence.risk === 'warning' ? SEVERITY_LABEL[packageEvidence.risk] : packageEvidence.risk === 'ok' ? '正常' : '待确认'}
                   </span>
-                  <span>{packageEvidence.licenses.join(' / ') || 'license unknown'}</span>
-                  <span>{typeof packageEvidence.scorecard === 'number' ? `SCORECARD ${packageEvidence.scorecard.toFixed(1)}` : 'SCORECARD N/A'}</span>
-                  <span>{packageEvidence.safeVersion ? `SAFE ${packageEvidence.safeVersion}` : 'SAFE unknown'}</span>
+                  <span>{packageEvidence.licenses.join(' / ') || '许可证未知'}</span>
+                  <span>{typeof packageEvidence.scorecard === 'number' ? `评分 ${packageEvidence.scorecard.toFixed(1)}` : '评分 —'}</span>
+                  <span>{packageEvidence.safeVersion ? `建议版本 ${packageEvidence.safeVersion}` : '暂无已知安全版本'}</span>
                 </div>
                 <ul className="supply-reasons">
                   {packageEvidence.reasons.map((reason) => (
@@ -180,7 +190,7 @@ export function BlastRadiusPanel() {
                       >
                         <span>{vuln.id}</span>
                         <span>{vuln.severity}</span>
-                        <span>{vuln.fixed ? `fixed ${vuln.fixed}` : 'no fixed version'}</span>
+                        <span>{vuln.fixed ? `修复于 ${vuln.fixed}` : '未记录修复版本'}</span>
                       </a>
                     ))}
                   </div>
@@ -191,7 +201,7 @@ export function BlastRadiusPanel() {
             )}
 
             <div className="section-head">
-              <h3>直接 import 文件</h3>
+              <h3>直接引用文件</h3>
               <span>{blast.directImporters.length}</span>
             </div>
             <div className="file-list">
@@ -199,7 +209,6 @@ export function BlastRadiusPanel() {
               {blast.directImporters.map((path) => (
                 <button key={path} className="file-item" type="button" onClick={() => focusNode(path)}>
                   <div className="path">{path}</div>
-                  <div className="reason">点击查看该文件的代码冲击波</div>
                 </button>
               ))}
             </div>
@@ -207,7 +216,7 @@ export function BlastRadiusPanel() {
         )}
 
         <div className="section-head">
-          <h3>手术靶点 / 允许修改</h3>
+          <h3>允许修改的靶点</h3>
           <span>{blast.surgicalTargets.length}</span>
         </div>
         <div className="file-list">
@@ -216,8 +225,8 @@ export function BlastRadiusPanel() {
               key={target.path}
               className="file-item"
               type="button"
-              onClick={() => focusNode(target.path)}
-              title="点击将靶点切换为该文件"
+              onClick={() => target.path === blast.targetPath ? openSource(target.path, selectedFinding?.line) : focusNode(target.path)}
+              title={target.path === blast.targetPath ? '打开靶点源码' : '查看该文件的影响范围'}
             >
               <div className="path">{target.path}</div>
               <div className="reason">
@@ -229,7 +238,7 @@ export function BlastRadiusPanel() {
         </div>
 
         <div className="section-head">
-          <h3>冻结白名单 / 严禁改动</h3>
+          <h3>冻结文件</h3>
           <span>{blast.frozenWhitelist.length}</span>
         </div>
         <div className="file-list">
@@ -237,7 +246,6 @@ export function BlastRadiusPanel() {
           {blast.frozenWhitelist.map((item) => (
             <div className="file-item" key={item.path}>
               <div className="path">
-                <span className="tag">FROZEN</span>
                 {item.path}
               </div>
               <div className="reason">
@@ -249,7 +257,6 @@ export function BlastRadiusPanel() {
 
         <div className="section-head">
           <h3>算法结论</h3>
-          <span>DETERMINISTIC</span>
         </div>
         <ul className="narrative">
           {blast.narrative.map((line) => (

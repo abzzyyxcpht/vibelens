@@ -1,7 +1,22 @@
-import { HEALTH_DIMENSION_LABEL, HEALTH_DIMENSION_ORDER } from '../../core/health/metrics';
+import { useMemo } from 'react';
+import { selectMeasuredPriorities } from '../../state/findingPriorities';
+import {
+  buildHealthPassport,
+  computeHealthSnapshot,
+  HEALTH_DIMENSION_LABEL,
+  HEALTH_DIMENSION_ORDER,
+} from '../../core/health/metrics';
 import { LAYER_LABEL, LAYER_ORDER } from '../../core/types';
+import type { HealthSnapshot, LayerId, Severity } from '../../core/types';
 import { formatNumber } from '../../core/utils/hash';
 import { useAppStore } from '../../state/store';
+import { Icon } from '../icons';
+import { SeverityChip } from '../SeverityChip';
+import '../../styles/overview-brief.css';
+
+/** 风险分布里每层最多画多少个文件方块；超过就改用比例条。 */
+const MAX_SQUARES = 48;
+const SEVERITY_RANK: Record<Severity, number> = { blocker: 0, warning: 1, missing: 2 };
 
 function formatTime(iso?: string | null): string {
   if (!iso) return '—';
@@ -15,19 +30,27 @@ function formatTime(iso?: string | null): string {
   });
 }
 
-function verdict(readiness: number | null): string {
-  if (readiness === null) return '等待健康快照';
-  if (readiness >= 90) return '可以上线';
-  if (readiness >= 75) return '建议修复后上线';
-  if (readiness >= 60) return '存在明显风险';
-  return '不建议上线';
-}
+const irisMarks = Array.from({ length: 48 }, (_, index) => (
+  <path key={index} d={index % 4 === 0 ? 'M100 7v6' : 'M100 7v2.5'} transform={`rotate(${index * 7.5} 100 100)`} />
+));
 
-function verdictTone(readiness: number | null): string {
-  if (readiness === null) return 'waiting';
-  if (readiness >= 90) return 'ok';
-  if (readiness >= 75) return 'warn';
-  return 'danger';
+/** pendingDim：证据还没到的那一维（如供应链核验中），用虚线环占位，不画出一个看起来有效的分值。 */
+function HealthIris({ snapshot, pendingDim }: { snapshot: HealthSnapshot | null; pendingDim: 'supply' | null }) {
+  return <div className="brief-iris">
+    <svg viewBox="0 0 200 200" aria-hidden="true">
+      <g className="iris-marks">{irisMarks}</g>
+      {HEALTH_DIMENSION_ORDER.map((dim, i) => {
+        const radius = 80 - i * 5;
+        return <g key={dim} transform="rotate(-90 100 100)">
+          <circle className="iris-guide" cx="100" cy="100" r={radius} />
+          {snapshot && dim !== pendingDim && <circle className="iris-score" cx="100" cy="100" r={radius} pathLength={100}
+            strokeDasharray={`${snapshot.dimensions[dim]} 100`} />}
+          {snapshot && dim === pendingDim && <circle className="iris-pending" cx="100" cy="100" r={radius} pathLength={100} />}
+        </g>;
+      })}
+    </svg>
+    <div><strong>{snapshot?.readiness ?? '—'}</strong><span>就绪分 / 100</span></div>
+  </div>;
 }
 
 export function OverviewView() {
@@ -37,321 +60,190 @@ export function OverviewView() {
   const findings = useAppStore((state) => state.findings);
   const healthSnapshot = useAppStore((state) => state.healthSnapshot);
   const healthDiff = useAppStore((state) => state.healthDiff);
+  const repairSession = useAppStore((state) => state.repairSession);
   const supplyStats = useAppStore((state) => state.supplyStats);
   const supplyStatus = useAppStore((state) => state.supplyStatus);
   const desktop = useAppStore((state) => state.desktop);
   const setView = useAppStore((state) => state.setView);
+  const setOverlay = useAppStore((state) => state.setOverlay);
   const focusFinding = useAppStore((state) => state.focusFinding);
   const setWatching = useAppStore((state) => state.setWatching);
   const refreshDesktopProject = useAppStore((state) => state.refreshDesktopProject);
 
-  const readiness = healthSnapshot?.readiness ?? null;
-  const blockers = healthSnapshot?.blockers ?? findings.filter((item) => item.severity === 'blocker').length;
-  const warnings = healthSnapshot?.warnings ?? findings.filter((item) => item.severity === 'warning').length;
-  const focusFindings = findings.filter((item) => item.severity !== 'missing').slice(0, 4);
-  const riskyPackages = healthSnapshot?.riskyPackages ?? [];
-  const supplyLabel =
-    supplyStatus === 'ready'
-      ? `已核验 ${supplyStats?.network ?? 0}`
-      : supplyStatus === 'loading'
-        ? '核验中'
-        : supplyStatus === 'offline'
-          ? '离线兜底'
-          : '待核验';
+  const focusNode = useAppStore((state) => state.focusNode);
+  const dependencies = useAppStore((state) => state.dependencies);
+  const rulePreset = useAppStore((state) => state.rulePreset);
+  const priorities = selectMeasuredPriorities(findings, graph, files);
 
-  const nextStep =
-    blockers > 0
-      ? {
-          title: `先处理 ${blockers} 个阻断`,
-          body: '阻断会限制上线就绪分。勾选后生成最小修改契约，再回到发射台复检。',
-          label: '进入风险中心',
-          run: () => setView('risks'),
-        }
-      : warnings > 0
-        ? {
-            title: `还有 ${warnings} 个警示可收敛`,
-            body: '警示不一定阻断上线，但会放大后续改动风险；优先处理安全与部署相关项。',
-            label: '查看警示',
-            run: () => setView('risks'),
-          }
-        : readiness !== null && readiness >= 90
-          ? {
-              title: '执行一次发射台检查',
-              body: '当前就绪分已达到阈值；用七项真实检查确认可以上线。',
-              label: '打开发射台',
-              run: () => setView('launch'),
-            }
-          : {
-              title: '执行一次完整复检',
-              body: '重新扫描规则与供应链，建立新的健康快照后再做上线判断。',
-              label: '打开发射台',
-              run: () => setView('launch'),
-            };
+  // 健康快照要等异步的供应链核验之后才落盘。等待期间先用端侧已有的结果给出明确标注的预览，
+  // 不写入快照、不进历史；供应链那一维标为「核验中」，不画出一个看起来有效的分值。
+  const preview = useMemo(() => {
+    if (healthSnapshot || files.length === 0) return null;
+    return computeHealthSnapshot({
+      label: source?.label ?? '未命名项目',
+      files,
+      graph,
+      findings,
+      dependencies,
+      supplyDegraded: false,
+      preset: rulePreset,
+    });
+  }, [healthSnapshot, files.length, source?.label, files, graph, findings, dependencies, rulePreset]);
+  const shown = healthSnapshot ?? preview;
+  // 仅当项目确实声明了依赖且核验还在进行时，供应链一维才算未定。
+  const supplyPending = healthSnapshot === null && supplyStatus === 'loading' && dependencies.length > 0;
+  const passport = useMemo(() => (shown ? buildHealthPassport(shown) : null), [shown]);
+  const layers = useMemo(() => {
+    const byPath = new Map(graph.nodes.filter((node) => node.kind === 'file').map((node) => [node.path, node.layer]));
+    const worst = new Map<string, Severity>();
+    for (const { finding } of priorities) {
+      const current = worst.get(finding.file);
+      if (!current || SEVERITY_RANK[finding.severity] < SEVERITY_RANK[current]) worst.set(finding.file, finding.severity);
+    }
+    return LAYER_ORDER.map((layer: LayerId) => {
+      const fileNodes = graph.nodes.filter((node) => node.kind === 'file' && node.layer === layer);
+      const riskyFiles = fileNodes.filter((node) => worst.has(node.path)).length;
+      // 有风险的文件排在前面：方块没有空间含义，排在一起才数得清。
+      const squares = fileNodes
+        .map((node) => ({ path: node.path, severity: worst.get(node.path) ?? null }))
+        .sort(
+          (a, b) =>
+            (a.severity ? SEVERITY_RANK[a.severity] : 9) - (b.severity ? SEVERITY_RANK[b.severity] : 9) ||
+            a.path.localeCompare(b.path),
+        )
+        .slice(0, MAX_SQUARES);
+      return {
+        layer,
+        risks: priorities.filter(({ finding }) => byPath.get(finding.file) === layer),
+        firstFile: fileNodes[0]?.path,
+        squares,
+        total: fileNodes.length,
+        riskyFiles,
+      };
+    });
+  }, [graph.nodes, priorities]);
+
+  const blockers = priorities.filter(({ finding }) => finding.severity === 'blocker').length;
+  const warnings = priorities.filter(({ finding }) => finding.severity === 'warning').length;
+  const lead = priorities[0];
+  const queue = priorities.slice(repairSession ? 0 : 1, repairSession ? 4 : 5);
+  const openFinding = (id: string, view: 'risks' | 'architecture') => {
+    focusFinding(id, { keepTab: view === 'risks' });
+    setView(view);
+  };
+  const supply = supplyStatus === 'ready' ? '供应链已核验' : supplyStatus === 'loading' ? '正在核验供应链' :
+    supplyStatus === 'offline' ? '使用离线供应链证据' : '供应链待核验';
 
   return (
-    <div className="overview">
-      <header className="page-head">
-        <div className="page-head-copy">
-          <span className="view-kicker">PROJECT COCKPIT / 01</span>
-          <h1>{source?.label ?? '未命名项目'}</h1>
-          <p className="page-meta">
-            <span className="mono">{formatNumber(files.length)}</span> 文件
-            <i aria-hidden="true" />
-            <span className="mono">{formatNumber(graph.edges.length)}</span> 依赖边
-            <i aria-hidden="true" />
-            <span className="mono">{graph.cycleComponentCount}</span> 组循环
-            <i aria-hidden="true" />
-            最近分析 {formatTime(healthSnapshot?.capturedAt)}
-          </p>
-        </div>
-        <div className="page-actions">
-          <button className="btn" type="button" onClick={() => setView('architecture')}>
-            打开架构
-          </button>
-          <button className="btn" type="button" onClick={() => setView('risks')}>
-            风险中心
-          </button>
-          <button className="btn primary" type="button" onClick={() => setView('repair')}>
-            修复工作室
-            <span className="btn-arrow" aria-hidden="true">
-              →
-            </span>
-          </button>
+    <div className="overview overview-brief">
+      <header className="brief-head">
+        <h1>{source?.label ?? '未命名项目'}</h1>
+        <div className="brief-context"><span>{formatNumber(files.length)} 个文件</span><span>{formatNumber(graph.edges.length)} 条依赖</span>
+          {healthSnapshot && <time dateTime={healthSnapshot.capturedAt}>扫描于 {formatTime(healthSnapshot.capturedAt)}</time>}
         </div>
       </header>
 
-      <section
-        className="readiness-band"
-        title="就绪分为五维加权：安全 30 / 供应链 20 / 部署 22 / 架构 14 / 视觉 14；存在安全或部署阻断时最高 64，供应链阻断时最高 74。"
-      >
-        <div className={`readiness-dial ${verdictTone(readiness)}`}>
-          <span className="view-kicker">READINESS</span>
-          <div className="dial-number">
-            {readiness === null ? '—' : readiness}
-            <small>/100</small>
-          </div>
-          <span className="dial-verdict">{verdict(readiness)}</span>
-          <span className="dial-meta mono">快照 {formatTime(healthSnapshot?.capturedAt)}</span>
-        </div>
-
-        <div className="dimension-stack">
-          {HEALTH_DIMENSION_ORDER.map((dimension) => {
-            const value = healthSnapshot?.dimensions[dimension] ?? 0;
-            return (
-              <div className="dimension-row" key={dimension}>
-                <span className="dimension-name">{HEALTH_DIMENSION_LABEL[dimension]}</span>
-                <div className="dimension-track" aria-hidden="true">
-                  <i style={{ width: `${healthSnapshot ? value : 0}%` }} />
-                </div>
-                <b className="mono">{healthSnapshot ? value : '—'}</b>
-              </div>
-            );
-          })}
-          <p className="dimension-note mono">加权 · 安全30 · 供应链20 · 部署22 · 架构14 · 视觉14</p>
-        </div>
-
-        <div className="risk-matrix">
-          <button
-            className="risk-cell blocker"
-            type="button"
-            title="阻断：上线前必须清零；点击查看风险中心"
-            onClick={() => setView('risks')}
-          >
-            <span>阻断 / BLOCKERS</span>
-            <strong className="mono">{blockers}</strong>
-          </button>
-          <button
-            className="risk-cell warn"
-            type="button"
-            title="警示：建议修复，可能影响安全、稳定性或可维护性"
-            onClick={() => setView('risks')}
-          >
-            <span>警示 / WARNINGS</span>
-            <strong className="mono">{warnings}</strong>
-          </button>
-          <button
-            className="risk-cell"
-            type="button"
-            title="循环依赖：改动会沿环回灌，建议先固定契约"
-            onClick={() => setView('architecture')}
-          >
-            <span>循环 / CYCLES</span>
-            <strong className="mono">{graph.cycleComponentCount}</strong>
-          </button>
-          <button
-            className="risk-cell"
-            type="button"
-            title="风险包：供应链核验发现已知漏洞或维护风险的外部依赖"
-            onClick={() => setView('risks')}
-          >
-            <span>风险包 / PACKAGES</span>
-            <strong className="mono">{riskyPackages.length}</strong>
-          </button>
-        </div>
-      </section>
-
-      <div className="overview-lower">
-        <section className="focus-panel">
-          <header className="section-line">
-            <span className="view-kicker">FOCUS QUEUE / 优先处理</span>
-            <span className="card-meta">{focusFindings.length} 条 · 点击定位</span>
-          </header>
-          {focusFindings.length === 0 ? (
-            <p className="empty-line">当前没有阻断或警示缺陷。</p>
-          ) : (
-            <ul className="focus-list">
-              {focusFindings.map((finding, index) => (
-                <li key={finding.id}>
-                  <button
-                    type="button"
-                    className="focus-row"
-                    title={`${finding.title}
-${finding.file}:${finding.line}`}
-                    onClick={() => {
-                      focusFinding(finding.id, { keepTab: true });
-                      setView('risks');
-                    }}
-                  >
-                    <span className="focus-index mono">{String(index + 1).padStart(2, '0')}</span>
-                    <i className={`focus-dot ${finding.severity}`} aria-hidden="true" />
-                    <span className="focus-main">
-                      <b>{finding.title}</b>
-                      <em className="mono">
-                        {finding.file}:{finding.line}
-                      </em>
-                    </span>
-                    <span className="focus-rule mono">{finding.ruleId}</span>
-                    <span className="focus-arrow" aria-hidden="true">
-                      →
-                    </span>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
-          <footer className="focus-foot">
-            <span className="mono">供应链 · {supplyLabel}</span>
-            <span className="mono">
-              {supplyStats ? `${supplyStats.cached} 缓存 / ${supplyStats.network} 网络` : '等待核验'}
-            </span>
-          </footer>
-          <div className="next-step">
-            <span className="next-label mono">NEXT</span>
-            <div className="next-copy">
-              <b>{nextStep.title}</b>
-              <span>{nextStep.body}</span>
-            </div>
-            <button className="btn primary" type="button" onClick={nextStep.run}>
-              {nextStep.label}
-              <span className="btn-arrow" aria-hidden="true">
-                →
+      <div className="brief-spread">
+        <section className="brief-health" aria-label="项目健康">
+          <div className="brief-health-main">
+            <HealthIris snapshot={shown} pendingDim={supplyPending ? 'supply' : null} />
+            <div className="brief-verdict">
+              <p>发布就绪度{healthSnapshot === null && shown && <span className="brief-preview-tag">端侧预览</span>}</p>
+              <h2>{passport?.verdictLabel ?? '等待分析结果'}</h2>
+              <span>
+                {shown
+                  ? `${blockers} 项阻断 · ${warnings} 项警示${supplyPending ? ' · 供应链核验中' : ''}`
+                  : supply}
               </span>
-            </button>
+              <button className="brief-dark-btn" type="button" onClick={() => setOverlay('health')}>评分依据 <Icon name="arrowRight" size={14}/></button>
+            </div>
+          </div>
+          <div className="brief-dimensions">
+            {HEALTH_DIMENSION_ORDER.map((dim) => {
+              // 未定的那一维不显示数字：给出一个占位，避免把「尚未核验」读成满分。
+              const value = shown && !(dim === 'supply' && supplyPending) ? shown.dimensions[dim] : null;
+              return <div key={dim}>
+                <span>{HEALTH_DIMENSION_LABEL[dim]}</span><b>{value ?? (shown ? '核验中' : '—')}</b>
+                <span className="brief-track" aria-hidden="true"><i style={{ width: `${value ?? 0}%` }} /></span>
+              </div>;
+            })}
           </div>
         </section>
-
-        <aside className="overview-side">
-          <section className="side-panel arch-panel">
-            <header className="section-line">
-              <span className="view-kicker">ARCHITECTURE</span>
-              <button className="text-btn" type="button" onClick={() => setView('architecture')}>
-                打开架构
-              </button>
-            </header>
-            <div className="arch-rows">
-              {LAYER_ORDER.map((layer) => {
-                const stats = graph.layerStats[layer];
-                const max = Math.max(1, ...LAYER_ORDER.map((item) => graph.layerStats[item].files));
-                return (
-                  <button
-                    key={layer}
-                    className={`arch-row layer-${layer}`}
-                    type="button"
-                    title={`${LAYER_LABEL[layer]}：${stats.files} 个文件，${stats.edges} 条依赖边`}
-                    onClick={() => setView('architecture')}
-                  >
-                    <span className="arch-name">{LAYER_LABEL[layer]}</span>
-                    <span className="arch-bar" aria-hidden="true">
-                      <i style={{ width: `${Math.round((stats.files / max) * 100)}%` }} />
-                    </span>
-                    <b className="mono">{stats.files}</b>
-                    <em className="mono">{stats.edges} 边</em>
-                  </button>
-                );
-              })}
+        <section className="brief-lead">
+          <h2><Icon name={repairSession ? 'repair' : 'locate'} />{repairSession ? '进行中的修复' : '首要关注'}</h2>
+          {repairSession ? <>
+            <h3>{repairSession.verification?.status === 'pass' ? '修复契约已通过复检' : '继续当前修复契约'}</h3>
+            <p>{repairSession.verification?.reasons[0] ?? '修复后重新接入同一项目，即可核验靶点与冻结文件。'}</p>
+            <button className="btn primary" type="button" onClick={() => setView('repair')}>查看修复契约 <Icon name="arrowRight" size={14}/></button>
+          </> : lead ? <>
+            <div className="brief-lead-title"><SeverityChip severity={lead.finding.severity} /><h3>{lead.finding.title}</h3></div>
+            <p className="brief-path">{lead.finding.file}:{lead.finding.line}</p>
+            <p>影响 {lead.blast.metrics.affectedFiles} 个文件{lead.entryReachable ? '，可追溯至应用入口' : ''}。修复契约将限定 {lead.blast.surgicalTargets.length} 个修改靶点。</p>
+            <div className="brief-buttons">
+              <button className="btn primary" type="button" onClick={() => openFinding(lead.finding.id, 'risks')}>查看证据 <Icon name="arrowRight" size={14}/></button>
+              <button className="btn" type="button" onClick={() => openFinding(lead.finding.id, 'architecture')}><Icon name="architecture" size={14}/> 定位架构</button>
             </div>
-            <div className="side-meta">
-              <span>
-                未解析导入 <b className="mono">{graph.unresolved.length}</b>
-              </span>
-              <span>
-                环内文件 <b className="mono">{graph.cycleFileCount}</b>
-              </span>
-            </div>
-          </section>
-
-          <div className="side-pair">
-            <section className="side-panel change-panel">
-              <header className="section-line">
-                <span className="view-kicker">CHANGES</span>
-                <button className="text-btn" type="button" onClick={() => setView('timeline')}>
-                  时间机器
-                </button>
-              </header>
-              {healthDiff ? (
-                <div className="side-stats">
-                  <div>
-                    <span>就绪分</span>
-                    <strong className={`mono ${healthDiff.readinessDelta >= 0 ? 'ok' : 'danger'}`}>
-                      {healthDiff.readinessDelta >= 0 ? '+' : ''}
-                      {healthDiff.readinessDelta}
-                    </strong>
-                  </div>
-                  <div>
-                    <span>清除阻断</span>
-                    <strong className="mono ok">{healthDiff.clearedBlockers}</strong>
-                  </div>
-                  <div>
-                    <span>新增阻断</span>
-                    <strong className="mono danger">{healthDiff.newBlockers}</strong>
-                  </div>
-                </div>
-              ) : (
-                <p className="empty-line">尚未建立历史基线。完成两次真实扫描后显示变化。</p>
-              )}
-            </section>
-
-            <section className="side-panel launch-panel">
-              <header className="section-line">
-                <span className="view-kicker">LAUNCH</span>
-                <button className="text-btn" type="button" onClick={() => setView('launch')}>
-                  发射台
-                </button>
-              </header>
-              <p className="launch-copy">
-                {readiness === null
-                  ? '健康快照生成后给出上线建议。'
-                  : readiness >= 90
-                    ? '当前就绪分达到上线阈值，仍建议执行一次发射台检查。'
-                    : '当前存在未清风险，建议先生成修复契约再执行发射台检查。'}
-              </p>
-              <div className="launch-meta">
-                <span>阻断</span>
-                <b className="mono">{blockers}</b>
-                <span>循环</span>
-                <b className="mono">{graph.cycleComponentCount}</b>
-                <span>供应链</span>
-                <b>{supplyLabel}</b>
-              </div>
-            </section>
-          </div>
-        </aside>
+            <details className="brief-reasons"><summary>为什么优先处理</summary>
+              <ul>{lead.reasons.map((reason) => <li key={reason.label}><b>{reason.label}</b> {reason.evidence}<span>{reason.points > 0 ? '+' : ''}{reason.points}</span></li>)}</ul>
+            </details>
+          </> : <>
+            <h3>当前规则未发现风险</h3><p>在发射台查看各项上线检查的真实证据。</p>
+            <button className="btn primary" type="button" onClick={() => setView('launch')}>检查上线条件 <Icon name="arrowRight" size={14}/></button>
+          </>}
+        </section>
       </div>
+
+      <div className="brief-columns">
+        <section className="brief-queue">
+          <header className="brief-section-head"><h2>处理队列</h2><button className="text-btn" type="button" onClick={() => setView('risks')}>全部风险 <Icon name="arrowRight" size={14}/></button></header>
+          {queue.length ? <ul>{queue.map(({ finding, blast }) => <li key={finding.id}>
+            <button type="button" onClick={() => openFinding(finding.id, 'risks')}>
+              <SeverityChip severity={finding.severity}/><span className="brief-finding"><b>{finding.title}</b><small>{finding.file}:{finding.line}</small></span>
+              <span className="brief-impact">影响 {blast.metrics.affectedFiles} 个文件</span><Icon name="arrowRight" size={14}/>
+            </button>
+          </li>)}</ul> : <p className="empty-line">{lead ? '本次扫描只有一条发现。' : '当前没有待处理风险。'}</p>}
+          <details className="brief-supply"><summary>{supply}</summary>
+            <p>{supplyStats ? `本地缓存 ${supplyStats.cached} 项，网络查询 ${supplyStats.network} 项。` : '尚无本轮核验计数。'}
+              {healthSnapshot && ` 快照中记录了 ${healthSnapshot.riskyPackages.length} 个风险包。`}</p>
+          </details>
+        </section>
+        <section className="brief-layers">
+          <header className="brief-section-head"><h2>风险分布</h2><button className="text-btn" type="button" onClick={() => setView('architecture')}>架构探索 <Icon name="arrowRight" size={14}/></button></header>
+          <div className="brief-layer-labels"><span>架构层</span><span>每个方块是一个文件，颜色是它最严重的风险</span></div>
+          {layers.map(({ layer, risks, firstFile, squares, total, riskyFiles }) => <button className="brief-layer" key={layer} type="button"
+            disabled={!risks.length && !firstFile}
+            title={`${LAYER_LABEL[layer]}：${risks.length} 条风险，分布在 ${riskyFiles} 个文件（共 ${total} 个文件）${risks.length ? `。点击定位：${risks[0].finding.file}` : ''}`}
+            onClick={() => {
+              if (risks.length) openFinding(risks[0].finding.id, 'architecture');
+              else if (firstFile) { focusNode(firstFile); setView('architecture'); }
+            }}>
+            <span>{LAYER_LABEL[layer]}</span>
+            {total <= MAX_SQUARES
+              ? <span className={`brief-squares${total > 24 ? ' dense' : ''}`} aria-hidden="true">
+                  {squares.map((square) => <i key={square.path} className={square.severity ? `has ${square.severity}` : ''} />)}
+                </span>
+              : <span className="brief-track" aria-hidden="true"><i style={{ width: `${(100 * riskyFiles) / total}%` }} /></span>}
+            <b>{risks.length} 风险 · {riskyFiles}/{total} 文件</b><Icon name="arrowRight" size={13}/>
+          </button>)}
+          <ul className="brief-legend" aria-label="方块图例">
+            <li><i className="has blocker" />阻断</li>
+            <li><i className="has warning" />警示</li>
+            <li><i />无风险</li>
+          </ul>
+          <p className="brief-subnote">图中有 {graph.cycleComponentCount} 组循环，{graph.unresolved.length} 个未解析导入。</p>
+        </section>
+      </div>
+      <section className="brief-change">
+        <Icon name="timeline" size={18}/><div><h2>最近变化</h2>
+          {healthDiff ? <p>就绪分 {healthDiff.readinessDelta >= 0 ? '+' : ''}{healthDiff.readinessDelta}，新增 {healthDiff.newBlockers} 项阻断，清除 {healthDiff.clearedBlockers} 项阻断。</p>
+            : <p>尚无可比较的历史快照。再次扫描同一项目后可查看变化。</p>}
+        </div><button type="button" className="text-btn" onClick={() => setView('timeline')}>时间机器 <Icon name="arrowRight" size={14}/></button>
+      </section>
 
       {desktop && (
         <section className="sentinel-strip">
           <div className="sentinel-main">
-            <span className="view-kicker">LIVE SENTINEL</span>
+            <span className="view-kicker">实时监听</span>
             <h2>{desktop.watching ? '正在监听本地项目' : '监听已暂停'}</h2>
             <p className="mono">{desktop.root}</p>
           </div>

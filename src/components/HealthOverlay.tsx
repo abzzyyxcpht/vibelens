@@ -1,11 +1,12 @@
 import { useAppStore } from '../state/store';
 import { OverlayShell } from './OverlayShell';
+import { diffSnapshots } from '../core/health/snapshot';
 
 interface Row {
   label: string;
   before: number;
   after: number;
-  better: 'up' | 'down';
+  better?: 'up' | 'down';
 }
 
 function deltaText(value: number): string {
@@ -14,20 +15,20 @@ function deltaText(value: number): string {
 }
 
 export function HealthOverlay() {
-  const diff = useAppStore((state) => state.healthDiff);
+  const savedDiff = useAppStore((state) => state.healthDiff);
   const baseline = useAppStore((state) => state.healthBaseline);
   const current = useAppStore((state) => state.healthSnapshot);
   const setOverlay = useAppStore((state) => state.setOverlay);
   const close = () => setOverlay('none');
 
-  const before = diff?.previous ?? baseline;
-  const after = diff?.current ?? current;
+  const before = savedDiff?.previous ?? baseline;
+  const after = savedDiff?.current ?? current;
 
   if (!before || !after) {
     return (
       <OverlayShell
         title="复检前后对照"
-        caption="同一项目首次接入只建立基线，修复后再次拖入即可看到跃升。"
+        caption="再次接入修复后的项目即可比较扫描结果。"
         onClose={close}
       >
         <p className="vl-empty">
@@ -37,20 +38,21 @@ export function HealthOverlay() {
     );
   }
 
+  const diff = savedDiff ?? diffSnapshots(before, after);
   const rows: Row[] = [
     { label: '综合就绪分', before: before.readiness, after: after.readiness, better: 'up' },
     { label: '阻断缺陷', before: before.blockers, after: after.blockers, better: 'down' },
     { label: '警示缺陷', before: before.warnings, after: after.warnings, better: 'down' },
     { label: '风险依赖包', before: before.riskyPackages.length, after: after.riskyPackages.length, better: 'down' },
     { label: '循环组件', before: before.cycles, after: after.cycles, better: 'down' },
-    { label: '文件数', before: before.files, after: after.files, better: 'down' },
-    { label: '代码行数', before: before.loc, after: after.loc, better: 'down' },
+    { label: '文件数', before: before.files, after: after.files },
+    { label: '代码行数', before: before.loc, after: after.loc },
   ];
 
   return (
     <OverlayShell
       title="复检前后对照"
-      caption={`基线 ${before.capturedAt.replace('T', ' ').slice(0, 16)} · 当前 ${after.capturedAt.replace('T', ' ').slice(0, 16)}`}
+      caption={`基线 ${new Date(before.capturedAt).toLocaleString('zh-CN')} · 当前 ${new Date(after.capturedAt).toLocaleString('zh-CN')}`}
       onClose={close}
     >
       <div className="vl-diff-head">
@@ -60,7 +62,7 @@ export function HealthOverlay() {
         </div>
         <div className="vl-diff-summary">
           <span>就绪分 {diff ? deltaText(diff.readinessDelta) : '—'}</span>
-          <span>阻断清零 {diff ? diff.clearedBlockers : 0}</span>
+          <span>阻断净减少 {diff.clearedBlockers}</span>
           <span>移除风险包 {diff ? diff.removedPackages.length : 0}</span>
         </div>
       </div>
@@ -83,7 +85,7 @@ export function HealthOverlay() {
                 <td>{row.label}</td>
                 <td className="mono">{row.before}</td>
                 <td className="mono">{row.after}</td>
-                <td className={`mono ${improved ? 'good' : delta === 0 ? '' : 'bad'}`}>{deltaText(delta)}</td>
+                <td className={`mono ${!row.better || !delta ? '' : improved ? 'good' : 'bad'}`}>{deltaText(delta)}</td>
               </tr>
             );
           })}
@@ -106,7 +108,7 @@ export function HealthOverlay() {
           )}
         </div>
         <div>
-          <h3>新增的依赖</h3>
+          <h3>新增的风险依赖</h3>
           {diff && diff.addedPackages.length > 0 ? (
             <ul>
               {diff.addedPackages.map((name) => (
@@ -116,10 +118,27 @@ export function HealthOverlay() {
               ))}
             </ul>
           ) : (
-            <p className="vl-muted">没有新增依赖。</p>
+            <p className="vl-muted">没有新增风险依赖。</p>
           )}
         </div>
       </div>
+
+      {diff?.detailAvailable && (
+        <div className="vl-diff-packages">
+          <div>
+            <h3>已消除的风险</h3>
+            {diff.resolvedFindingIds.length > 0 ? (
+              <ul>{diff.resolvedFindingIds.map((id) => <li key={id} className="mono">{id}</li>)}</ul>
+            ) : <p className="vl-muted">本次没有风险消失。</p>}
+          </div>
+          <div>
+            <h3>新增或证据变化的风险</h3>
+            {diff.newFindingIds.length > 0 ? (
+              <ul>{diff.newFindingIds.map((id) => <li key={id} className="mono">{id}</li>)}</ul>
+            ) : <p className="vl-muted">本次没有新增风险。</p>}
+          </div>
+        </div>
+      )}
     </OverlayShell>
   );
 }

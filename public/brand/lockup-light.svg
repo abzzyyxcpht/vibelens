@@ -1,10 +1,30 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 236 64" role="img" aria-label="码镜 VibeLens">
-  <g fill="none">
-    <circle cx="32" cy="32" r="25" stroke="#121418" stroke-width="2"/>
-    <path d="M32 7a25 25 0 0 1 0 50Z" fill="#121418"/>
-    <path d="M32 7 40.5 29.5M9.5 18 28 25M9.5 46 28 39M32 57 25 35" stroke="#121418" stroke-width="2.6"/>
-    <circle cx="44" cy="18" r="3" fill="#2149D8"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 236 64" fill="none" role="img" aria-label="码镜 VibeLens">
+  <title>码镜 VibeLens</title>
+  <g>
+    <circle cx="32" cy="32" r="26" stroke="#15171A" stroke-width="2.5" />
+    <path d="M18.4 45.6 L45.6 18.4 A26 26 0 0 0 18.4 45.6 Z" fill="#15171A" />
+    <path d="M32 26.5 37.5 32 32 37.5 26.5 32Z" fill="#1F4AE0" />
   </g>
-  <text x="76" y="32" fill="#121418" font-family="Segoe UI, MiSans, Microsoft YaHei, sans-serif" font-size="23" font-weight="700" letter-spacing="1">码镜</text>
-  <text x="77" y="48" fill="#6E7178" font-family="Cascadia Code, Consolas, monospace" font-size="8.5" letter-spacing="3.4">VIBELENS</text>
+  <text
+    x="76"
+    y="34"
+    font-family="'Segoe UI Variable Display','Segoe UI',-apple-system,'MiSans','Microsoft YaHei',sans-serif"
+    font-size="26"
+    font-weight="700"
+    letter-spacing="-0.4"
+    fill="#15171A"
+  >
+    码镜
+  </text>
+  <text
+    x="77"
+    y="52"
+    font-family="'Cascadia Code','SF Mono',Consolas,monospace"
+    font-size="10"
+    font-weight="500"
+    letter-spacing="2.4"
+    fill="#62666D"
+  >
+    VibeLens
+  </text>
 </svg>

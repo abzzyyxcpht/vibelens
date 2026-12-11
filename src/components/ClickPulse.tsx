@@ -10,9 +10,10 @@ export function ClickPulse() {
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
-    if (reduced.matches) return;
+
 
     const onPointerDown = (event: PointerEvent) => {
+      if (reduced.matches || document.documentElement.dataset.motion === 'reduced') return;
       const origin = event.target as Element | null;
       if (!origin || typeof origin.closest !== 'function') return;
       const element = origin.closest(INTERACTIVE) as HTMLElement | null;
@@ -20,7 +21,7 @@ export function ClickPulse() {
       if (element.hasAttribute('disabled') || element.getAttribute('aria-disabled') === 'true') return;
 
       const rect = element.getBoundingClientRect();
-      const size = Math.max(rect.width, rect.height, 24);
+      const size = Math.min(42, Math.max(rect.width, rect.height, 24));
       const ring = document.createElement('span');
       ring.className = 'click-pulse';
       ring.style.left = `${event.clientX}px`;
@@ -29,7 +30,7 @@ export function ClickPulse() {
       ring.style.height = `${size}px`;
       ring.style.setProperty(
         '--pulse-color',
-        element.classList.contains('primary') ? 'rgba(255, 254, 251, 0.9)' : 'rgba(46, 74, 125, 0.6)',
+        element.classList.contains('primary') ? 'var(--on-accent)' : 'var(--indigo)',
       );
       document.body.appendChild(ring);
       window.setTimeout(() => ring.remove(), 520);

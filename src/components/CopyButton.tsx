@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { notify } from '../state/toast';
 import type { MouseEvent as ReactMouseEvent } from 'react';
 
 interface Props {
@@ -9,33 +10,62 @@ interface Props {
 }
 
 export function CopyButton({ value, label = '复制', title, className = '' }: Props) {
-  const [copied, setCopied] = useState(false);
+  const [status, setStatus] = useState<'idle' | 'copied' | 'failed'>('idle');
+  const timer = useRef<number | undefined>(undefined);
+  const request = useRef(0);
+  useEffect(
+    () => () => {
+      request.current++;
+      window.clearTimeout(timer.current);
+    },
+    [],
+  );
+  const copied = status === 'copied';
+  const feedback = copied ? '已复制' : status === 'failed' ? '复制失败' : '';
 
   const copy = async (event: ReactMouseEvent<HTMLButtonElement>) => {
     event.stopPropagation();
+    const id = ++request.current;
+    window.clearTimeout(timer.current);
+    let success = false;
     try {
       await navigator.clipboard.writeText(value);
+      success = true;
     } catch {
+      if (id !== request.current) return;
+      const previous = document.activeElement;
       const area = document.createElement('textarea');
       area.value = value;
-      area.setAttribute('readonly', '');
+      area.readOnly = true;
       area.style.position = 'fixed';
       area.style.opacity = '0';
       document.body.appendChild(area);
-      area.select();
-      document.execCommand('copy');
-      document.body.removeChild(area);
+      try {
+        area.select();
+        success = document.execCommand('copy');
+      } catch {
+        success = false;
+      } finally {
+        const restoreFocus = document.activeElement === area;
+        area.remove();
+        if (restoreFocus && previous instanceof HTMLElement && previous.isConnected) {
+          previous.focus({ preventScroll: true });
+        }
+      }
     }
-    setCopied(true);
-    window.setTimeout(() => setCopied(false), 1400);
+    if (id !== request.current) return;
+    setStatus(success ? 'copied' : 'failed');
+    if (!success)
+      notify('无法写入剪贴板。请允许剪贴板权限后重试。', { tone: 'warn', key: 'clipboard-failed' });
+    timer.current = window.setTimeout(() => setStatus('idle'), success ? 1400 : 3200);
   };
 
   return (
     <button
       className={`copy-btn${copied ? ' copied' : ''} ${className}`.trim()}
       type="button"
-      title={copied ? '已复制' : (title ?? label)}
-      aria-label={copied ? '已复制' : (title ?? label)}
+      title={feedback || (title ?? label)}
+      aria-label={feedback || (title ?? label)}
       onClick={(event) => void copy(event)}
     >
       <svg viewBox="0 0 14 14" fill="none" aria-hidden="true">
@@ -48,7 +78,7 @@ export function CopyButton({ value, label = '复制', title, className = '' }: P
           </>
         )}
       </svg>
-      <span>{copied ? '已复制' : label}</span>
+      <span>{feedback || label}</span>
     </button>
   );
 }

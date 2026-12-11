@@ -1,0 +1,422 @@
+.vl-overlay[aria-label='源码显微镜'] .vl-overlay-card {
+  width: min(1440px, calc(100vw - 40px));
+  height: min(840px, calc(100dvh - 64px));
+}
+.vl-overlay[aria-label='源码显微镜'] .vl-overlay-body {
+  padding: 0;
+  overflow: hidden;
+}
+.source-lens.lens-workspace {
+  display: grid;
+  grid-template-columns: clamp(160px, 17vw, 232px) minmax(0, 1fr);
+  flex: 1;
+  gap: 0;
+}
+.lens-reading {
+  min-width: 0;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(178px, 17vw, 232px);
+}
+.lens-tree-panel,
+.lens-document,
+.lens-context {
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-flow: column;
+}
+.lens-tree-panel {
+  padding: var(--sp-4) var(--sp-2);
+  border-right: 1px solid var(--line);
+  background: var(--panel-sunk);
+}
+.lens-tree-panel h3,
+.lens-context h3 {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: var(--fs-12);
+  color: var(--ink);
+  font-weight: var(--w-semibold);
+}
+.lens-tree-panel h3 {
+  padding: 0 var(--sp-2);
+}
+.lens-tree-panel small,
+.lens-context h3 small {
+  color: var(--ink-3);
+  font: var(--fs-11) var(--mono);
+}
+.lens-tree-panel .text-input {
+  margin: var(--sp-3) 3px;
+  width: calc(100% - 6px);
+}
+.lens-tree-scroll,
+.lens-context-scroll {
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.lens-folder {
+  margin-inline-start: 5px;
+}
+.lens-folder > .lens-folder,
+.lens-folder > .lens-file {
+  margin-inline-start: var(--sp-3);
+}
+.lens-folder summary,
+.lens-file {
+  min-height: 28px;
+  padding: 4px;
+  cursor: pointer;
+  color: var(--ink-2);
+  font: var(--fs-11) / 1.45 var(--mono);
+}
+.lens-folder summary {
+  overflow-wrap: anywhere;
+}
+.lens-file {
+  border: 0;
+  border-radius: var(--r-2);
+  background: transparent;
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  max-width: 100%;
+  text-align: left;
+}
+.lens-file svg {
+  flex-shrink: 0;
+}
+.lens-file span {
+  overflow-wrap: anywhere;
+}
+.lens-file:hover,
+.lens-folder summary:hover,
+.lens-reference:hover {
+  background: var(--hover);
+}
+.lens-file[aria-current='true'] {
+  background: var(--indigo-soft);
+  color: var(--indigo-deep);
+  font-weight: 600;
+}
+.lens-document {
+  background: var(--panel-raised);
+}
+.lens-filename,
+.lens-tools,
+.lens-foot {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: var(--sp-2) var(--sp-3);
+}
+.lens-filename {
+  border-bottom: 1px solid var(--line);
+  background: var(--panel);
+}
+.lens-filename > b {
+  min-width: 0;
+  flex: 1;
+  overflow-wrap: anywhere;
+  font: var(--w-medium) var(--fs-12) / 1.5 var(--mono);
+}
+.lens-filename > svg {
+  color: var(--copper-ink);
+  flex-shrink: 0;
+}
+.lens-tools {
+  flex-wrap: wrap;
+  border-bottom: 1px solid var(--line);
+}
+.lens-find {
+  display: flex;
+  align-items: center;
+  flex: 1;
+  min-width: 100px;
+  gap: 6px;
+  color: var(--ink-3);
+}
+.lens-find input {
+  background: transparent;
+  border: 0;
+  width: 100%;
+  height: var(--ctl-h);
+  min-width: 0;
+  font-size: var(--fs-12);
+  color: var(--ink);
+}
+.lens-hit-controls {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--ink-2);
+  font-size: var(--fs-11);
+}
+.lens-hit-controls button,
+.lens-foot > button:not(.copy-btn) {
+  border: 1px solid var(--line-strong);
+  background: var(--panel);
+  border-radius: var(--r-2);
+  min-height: 24px;
+  padding: 0 6px;
+}
+.lens-hit-controls button:disabled,
+.lens-foot button:disabled {
+  color: var(--ink-3);
+  border-color: var(--line);
+}
+.source-code.lens-code {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: 0;
+  border-radius: 0;
+  padding-block: var(--sp-3);
+  background: var(--panel-raised);
+}
+.source-code.lens-code:focus-visible {
+  outline-offset: -2px;
+}
+.source-code .lens-line {
+  min-height: 24px;
+  align-items: stretch;
+  padding: 0 var(--sp-3) 0 0;
+  line-height: 24px;
+}
+.source-code .lens-line.current {
+  background: var(--indigo-soft);
+}
+.lens-line .source-ln {
+  position: sticky;
+  left: 0;
+  font-size: var(--fs-11);
+  color: var(--ink-3);
+  background: var(--panel-raised);
+  border: 0;
+  border-right: 1px solid var(--line);
+}
+.lens-line.current .source-ln {
+  background: var(--indigo-soft);
+  color: var(--indigo-deep);
+}
+.lens-line .source-ln.marked::before {
+  content: '';
+  position: absolute;
+  left: 6px;
+  top: 9px;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--seal-missing);
+}
+.lens-line .source-ln.blocker::before {
+  background: var(--seal-block);
+}
+.lens-line .source-ln.warning::before {
+  background: var(--seal-warn);
+}
+.lens-line .source-text {
+  padding-inline-start: 10px;
+  color: var(--ink);
+  tab-size: 2;
+}
+.syntax-keyword {
+  color: var(--indigo-deep);
+  font-weight: var(--w-semibold);
+}
+.syntax-comment {
+  color: var(--ink-3);
+}
+.syntax-string {
+  color: var(--seal-ok);
+}
+.syntax-number {
+  color: var(--copper-ink);
+}
+.lens-foot {
+  flex-wrap: wrap;
+  font: var(--fs-11) / 1.4 var(--sans);
+  border-top: 1px solid var(--line);
+  color: var(--ink-2);
+}
+.lens-foot .copy-btn {
+  margin-left: auto;
+}
+.lens-context {
+  border-left: 1px solid var(--line);
+  background: var(--panel);
+}
+.lens-context-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  border-bottom: 1px solid var(--line);
+}
+.lens-context-tabs button {
+  flex: 1;
+  border: 0;
+  background: transparent;
+  padding: 10px 4px;
+  font-size: var(--fs-12);
+  color: var(--ink-2);
+}
+.lens-context-tabs button[aria-pressed='true'] {
+  box-shadow: inset 0 -2px var(--copper);
+  color: var(--ink);
+  font-weight: var(--w-semibold);
+}
+.lens-context-scroll {
+  padding: var(--sp-4) var(--sp-3);
+}
+.lens-context-scroll h3 {
+  margin-bottom: var(--sp-2);
+}
+.lens-context-scroll section + section {
+  margin-top: var(--sp-5);
+}
+.lens-context-scroll p,
+.lens-tree-scroll p {
+  color: var(--ink-2);
+  font-size: var(--fs-12);
+}
+.lens-reference {
+  display: grid;
+  width: 100%;
+  gap: 3px;
+  padding: 9px 4px;
+  text-align: left;
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+.lens-reference b,
+.lens-reference small,
+.lens-reference em {
+  font: var(--fs-11) / 1.55 var(--mono);
+}
+.lens-reference strong {
+  font-size: var(--fs-12);
+  font-weight: var(--w-medium);
+}
+.lens-reference small,
+.lens-reference em {
+  color: var(--ink-3);
+}
+.lens-risk-label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: var(--fs-11);
+  font-weight: var(--w-semibold);
+  color: var(--seal-missing);
+}
+.lens-risk-label.blocker {
+  color: var(--seal-block);
+}
+.lens-risk-label.warning {
+  color: var(--seal-warn);
+}
+.lens-workspace .lens-mobile {
+  display: none;
+}
+@media (max-width: 860px) {
+  .vl-overlay[aria-label='源码显微镜'] {
+    padding: 6px;
+  }
+  .vl-overlay[aria-label='源码显微镜'] .vl-overlay-card {
+    height: calc(100dvh - 12px);
+    max-height: calc(100dvh - 12px);
+    width: 100%;
+  }
+  .source-lens.lens-workspace,
+  .lens-reading {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+  .lens-reading,
+  .lens-document,
+  .lens-tree-panel,
+  .lens-context {
+    flex: 1;
+  }
+  .lens-workspace .lens-mobile {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .lens-workspace .lens-tree-panel,
+  .lens-workspace.show-files .lens-reading,
+  .lens-reading .lens-context,
+  .lens-reading.show-context .lens-document {
+    display: none;
+  }
+  .lens-workspace.show-files .lens-tree-panel,
+  .lens-reading.show-context .lens-context {
+    display: flex;
+  }
+  .lens-file {
+    min-height: 34px;
+  }
+  .lens-tree-scroll {
+    flex: 1;
+  }
+}
+.lens-notice,
+.lens-diff > p {
+  padding: var(--sp-2) var(--sp-3);
+  color: var(--ink-2);
+  font-size: var(--fs-12);
+  overflow-wrap: anywhere;
+}
+.lens-diff {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.lens-diff header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--sp-3);
+  border-bottom: 1px solid var(--line);
+}
+.lens-diff h3 {
+  font-size: var(--fs-14);
+}
+.lens-diff p b {
+  font-family: var(--mono);
+  font-weight: var(--w-medium);
+}
+.lens-diff-lines {
+  overflow: auto;
+  min-height: 0;
+}
+.lens-diff-line {
+  display: flex;
+  min-width: max-content;
+  padding: 2px 8px;
+  font-size: var(--code-fs);
+  font-family: var(--mono);
+}
+.lens-diff-line span {
+  display: inline-block;
+  min-width: 64px;
+}
+.lens-diff-line code {
+  white-space: pre;
+}
+.lens-diff-line.before {
+  color: var(--seal-block);
+  background: var(--seal-block-soft);
+}
+.lens-diff-line.after {
+  color: var(--seal-ok);
+  background: var(--seal-ok-soft);
+}

@@ -1,31 +1,42 @@
+import { useState } from 'react';
 import { useAppStore } from '../../state/store';
 import { DefectPanel } from '../DefectPanel';
+import { RiskDetail } from '../RiskDetail';
+import { Icon } from '../icons';
 
 export function RiskCenter() {
   const findings = useAppStore((state) => state.findings);
   const checkedIds = useAppStore((state) => state.checkedIds);
   const setView = useAppStore((state) => state.setView);
-  const blockers = findings.filter((item) => item.severity === 'blocker').length;
-
+  const [detail, setDetail] = useState(() => Boolean(useAppStore.getState().selectedFindingId));
+  const affected = new Set(findings.map((finding) => finding.file)).size;
   return (
-    <div className="view-card risk-center">
-      <header className="view-head">
+    <div className="view-card risk-center inbox">
+      <header className="view-head inbox-head">
         <div>
-          <span className="view-kicker">RISK CENTER</span>
           <h1>风险中心</h1>
-          <p>按严重度过滤、检索并勾选缺陷；进入修复工作室生成 TRAE 契约。</p>
+          <p>
+            {findings.length} 条发现，分布在 {affected} 个文件
+          </p>
         </div>
-        <div className="view-actions">
-          <span className="view-count">
-            {findings.length} 条 · {blockers} 阻断
-          </span>
-          <button className="btn primary" type="button" onClick={() => setView('repair')}>
-            修复工作室{checkedIds.length > 0 ? ` (${checkedIds.length})` : ''}
-          </button>
-        </div>
+        <button type="button" className="btn primary" onClick={() => setView('repair')}>
+          <Icon name="repair" />
+          修复工作台{checkedIds.length > 0 ? ' · ' + checkedIds.length : ''}
+        </button>
       </header>
-      <div className="view-body">
-        <DefectPanel />
+      <div className="inbox-mobile-nav">
+        <button type="button" aria-pressed={!detail} onClick={() => setDetail(false)}>
+          处理队列
+        </button>
+        <button type="button" aria-pressed={detail} onClick={() => setDetail(true)}>
+          风险详情
+        </button>
+      </div>
+      <div className={'view-body risk-workspace inbox-layout' + (detail ? ' show-detail' : '')}>
+        <div className="risk-master">
+          <DefectPanel workspace onInspect={() => setDetail(true)} />
+        </div>
+        <RiskDetail />
       </div>
     </div>
   );

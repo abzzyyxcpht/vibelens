@@ -1,57 +1,30 @@
-/* 码镜 VibeLens — 静态外壳缓存。所有缓存键均相对 SW 作用域，兼容子路径托管。 */
-const CACHE = 'vibelens-shell-v5';
-const SHELL = ['./', './index.html', './manifest.webmanifest', './favicon.svg', './logo.svg', './brand/mark-ink.svg'];
+/* The build adds all content-hashed assets, including the parser worker and sample modules. */
+const ASSETS = [];
+const REVISION = 'development';
+const prefix = 'vibelens-static:' + self.registration.scope + ':';
+const cacheName = prefix + REVISION;
+const entry = new URL('index.html', self.registration.scope).href;
+const paths = ['index.html', 'favicon.svg', 'manifest.webmanifest', 'logo.svg', 'brand/mark-ink.svg',
+  'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png', ...ASSETS];
+const urls = new Set(paths.map((path) => new URL(path, self.registration.scope).href));
 
 self.addEventListener('install', (event) => {
-  event.waitUntil(
-    caches
-      .open(CACHE)
-      .then((cache) => Promise.allSettled(SHELL.map((url) => cache.add(url))))
-      .then(() => self.skipWaiting()),
-  );
+  event.waitUntil(caches.open(cacheName).then((cache) => cache.addAll([...urls])));
 });
-
 self.addEventListener('activate', (event) => {
-  event.waitUntil(
-    caches
-      .keys()
-      .then((keys) => Promise.all(keys.filter((key) => key !== CACHE).map((key) => caches.delete(key))))
-      .then(() => self.clients.claim()),
-  );
+  event.waitUntil((async () => {
+    for (const key of await caches.keys()) {
+      if (key.startsWith(prefix) && key !== cacheName) await caches.delete(key);
+    }
+    await self.clients.claim();
+  })());
 });
-
 self.addEventListener('fetch', (event) => {
-  const request = event.request;
-  if (request.method !== 'GET') return;
-  const url = new URL(request.url);
-  if (url.origin !== self.location.origin) return;
-
-  if (request.mode === 'navigate') {
-    event.respondWith(
-      fetch(request)
-        .then((response) => {
-          const copy = response.clone();
-          caches.open(CACHE).then((cache) => cache.put(request, copy));
-          return response;
-        })
-        .catch(async () => {
-          const cached = await caches.match(request);
-          return cached || (await caches.match('./index.html')) || Response.error();
-        }),
-    );
-    return;
-  }
-
-  event.respondWith(
-    caches.match(request).then((cached) => {
-      if (cached) return cached;
-      return fetch(request).then((response) => {
-        if (response.ok) {
-          const copy = response.clone();
-          caches.open(CACHE).then((cache) => cache.put(request, copy));
-        }
-        return response;
-      });
-    }),
-  );
+  if (event.request.method !== 'GET') return;
+  const url = new URL(event.request.url);
+  const navigate = event.request.mode === 'navigate' &&
+    (url.pathname === new URL(entry).pathname || url.pathname === new URL(self.registration.scope).pathname);
+  if (!navigate && !urls.has(url.href)) return;
+  event.respondWith(caches.open(cacheName).then(async (cache) =>
+    await cache.match(navigate ? entry : event.request) || fetch(event.request)));
 });

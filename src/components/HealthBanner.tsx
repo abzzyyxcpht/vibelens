@@ -13,10 +13,10 @@ export function HealthBanner() {
     <div className="vl-health-banner" role="status">
       <span className="stamp ok">复检</span>
       <span className="banner-lead">
-        就绪分提升 <strong className="mono">+{diff.readinessDelta}</strong>
+        就绪分 <strong className="mono">{diff.previous.readiness} → {diff.current.readiness}</strong>
       </span>
       <span className="banner-chip">
-        阻断清零 <strong className="mono">{diff.clearedBlockers}</strong>
+        阻断 <strong className="mono">{diff.previous.blockers} → {diff.current.blockers}</strong>
       </span>
       {diff.removedPackages.length > 0 && (
         <span className="banner-chip">

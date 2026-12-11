@@ -1,34 +1,35 @@
 import { useAppStore } from '../../state/store';
 import { ContractPanel } from '../ContractPanel';
+import { RepairScopePanel } from '../RepairScopePanel';
+import { RepairSelectionPanel } from '../RepairSelectionPanel';
 
 export function RepairStudio() {
-  const contract = useAppStore((state) => state.contract);
-  const checkedIds = useAppStore((state) => state.checkedIds);
-  const desktop = useAppStore((state) => state.desktop);
+  const session = useAppStore((state) => state.repairSession);
+  const checked = useAppStore((state) => state.checkedIds.length);
   const setView = useAppStore((state) => state.setView);
-
+  const stage = session ? (session.verification ? '已复检' : '待复检') : checked ? '待编译' : '待选择';
   return (
     <div className="view-card repair-studio">
       <header className="view-head">
         <div>
-          <span className="view-kicker">REPAIR STUDIO</span>
-          <h1>修复工作室</h1>
-          <p>
-            {checkedIds.length > 0
-              ? `已勾选 ${checkedIds.length} 条缺陷 · 编译最小修改 Diff 与执行边界`
-              : '先在风险中心勾选缺陷，再编译 TRAE SOLO 修复契约'}
-          </p>
+          <h1>修复工作台</h1>
+          <p>从风险证据确定修改边界，再以同一份契约复检。</p>
         </div>
-        <div className="view-actions">
-          {contract && <span className="view-count mono">{contract.contractId}</span>}
-          {desktop && <span className="view-count">桌面写入可用</span>}
-          <button className="btn" type="button" onClick={() => setView('risks')}>
-            返回风险中心
+        <div className="delivery-actions">
+          <span className="delivery-stage">{stage}</span>
+          <button className="btn" onClick={() => setView('risks')}>
+            风险中心
           </button>
         </div>
       </header>
-      <div className="view-body">
-        <ContractPanel />
+      <div className="delivery-workspace">
+        <div className="delivery-main">
+          <ContractPanel />
+        </div>
+        <aside className="delivery-context" aria-label="契约上下文">
+          <RepairSelectionPanel />
+          {(checked > 0 || session) && <RepairScopePanel />}
+        </aside>
       </div>
     </div>
   );

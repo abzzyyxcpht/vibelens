@@ -7,9 +7,9 @@
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "orientation": "landscape-primary",
-  "background_color": "#f1f0ea",
-  "theme_color": "#f1f0ea",
+  "orientation": "any",
+  "background_color": "#f4f3ee",
+  "theme_color": "#f4f3ee",
   "categories": [
     "developer",
     "productivity",

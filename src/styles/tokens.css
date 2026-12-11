@@ -1,42 +1,262 @@
-:root {
-  --paper: #f6f7f9;
-  --rail: #ffffff;
-  --panel: #ffffff;
-  --panel-sunk: #f8fafc;
+/* ============================================================================
+   码镜 VibeLens · Design System v6「镜台 / Optical Bench」
+   暖纸 · 墨黑 · 钴蓝焦点 · 铜色校准 · 深石墨观察窗。
+   层级依靠 1px 线、底色差、字号与留白建立；卡片与阴影只用于真正的浮层。
+   本文件是全部颜色、字体、间距、圆角、阴影与动效的唯一来源。
+   v6 在 v5「折光」的色板上补齐语义角色：交互表面、信息、禁用、字重与控件尺寸。
+   ========================================================================== */
 
-  --ink: #0f172a;
-  --ink-2: #475569;
-  --ink-3: #5b6b80;
+/* ---------- 自托管字体：Geist / Geist Mono（SIL OFL 1.1） ---------- */
 
-  --line: #e5e7eb;
-  --line-strong: #cbd5e1;
-
-  --indigo: #2563eb;
-  --indigo-soft: #eff6ff;
-  --indigo-deep: #1d4ed8;
-
-  --seal-block: #b91c1c;
-  --seal-block-soft: #fef2f2;
-  --seal-warn: #b45309;
-  --seal-warn-ink: #b45309;
-  --seal-warn-soft: #fffbeb;
-  --seal-missing: #5b6b80;
-  --seal-missing-soft: #f1f5f9;
-  --seal-ok: #047857;
-  --seal-ok-soft: #ecfdf5;
-
-  --mono: ui-monospace, "Cascadia Code", "JetBrains Mono", "SFMono-Regular", "Cascadia Mono",
-    "Segoe UI Mono", Consolas, "Liberation Mono", monospace;
-  --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "MiSans", "HarmonyOS Sans SC", "PingFang SC",
-    "Hiragino Sans GB", "Microsoft YaHei UI", "Microsoft YaHei", "Noto Sans SC", sans-serif;
-
-  --top-h: 64px;
-  --status-h: 30px;
-  --radius: 8px;
-  --tab-h: 52px;
+@font-face {
+  font-family: 'Geist';
+  src: url('../assets/fonts/Geist-Variable.woff2') format('woff2');
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
 }
 
-* {
+@font-face {
+  font-family: 'Geist Mono';
+  src: url('../assets/fonts/GeistMono-Variable.woff2') format('woff2');
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+:root {
+  /* ---------- 表面 ---------- */
+  --paper: #f4f3ee;
+  --rail: #f8f7f3;
+  --panel: #fbfaf7;
+  --panel-raised: #ffffff;
+  --panel-sunk: #eceae3;
+
+  /* ---------- 墨色 ---------- */
+  --ink: #15171a;
+  --ink-2: #45484e;
+  --ink-3: #565a62;
+
+  /* ---------- 线 ---------- */
+  --line: #e5e2d9;
+  --line-strong: #cec9bd;
+
+  /* ---------- 钴蓝：焦点 / 选中 / 主操作 ---------- */
+  --indigo: #1f4ae0;
+  --indigo-deep: #1a3fc2;
+  --indigo-soft: #e9edfc;
+  --cobalt-glow: rgba(31, 74, 224, 0.1);
+
+  /* ---------- 铜色：编号 / 校准标记 ---------- */
+  --copper: #a85d2a;
+  --copper-ink: #8a451b;
+  --copper-soft: #f4e8dd;
+
+  /* ---------- 风险语义：只表达风险 ---------- */
+  --seal-block: #b42318;
+  --seal-block-soft: #fbeae7;
+  --seal-warn: #9a5608;
+  --seal-warn-soft: #fbf0dd;
+  --seal-missing: #62656d;
+  --seal-missing-soft: #eceae3;
+  --seal-ok: #176b4d;
+  --seal-ok-soft: #e6f1ea;
+
+  /* ---------- 墨色或钴蓝实底上的文字 ---------- */
+  --on-accent: #ffffff;
+
+  /* ---------- 桌面窗口关闭键：沿用 Windows 11 的红色语义，两套主题一致 ---------- */
+  --window-close: #c42b1c;
+  --window-close-active: #a52a1e;
+  --on-window-close: #ffffff;
+
+  /* ---------- 信息：非风险的中性提示（模拟推演、未检查、说明） ---------- */
+  --info: #3f6a86;
+  --info-soft: #e8eff4;
+
+  /* ---------- 交互表面：所有控件的悬停 / 按下 / 选中共用 ---------- */
+  --hover: rgba(21, 23, 26, 0.05);
+  --active: rgba(21, 23, 26, 0.1);
+  --selected: var(--indigo-soft);
+  --selected-line: rgba(31, 74, 224, 0.3);
+  --scrim: rgba(21, 23, 26, 0.34);
+
+  /* ---------- 禁用：沿用墨色 + 不透明度，既保持可辨认，也不引入更浅的文字色 ---------- */
+  --opacity-disabled: 0.55;
+  --disabled-ink: var(--ink-3);
+  --disabled-surface: var(--panel-sunk);
+
+  /* ---------- 观察窗：架构画布恒定深石墨 ---------- */
+  --scope-bg: #101317;
+  --scope-bg-2: #14181d;
+  --scope-node: #1b2026;
+  --scope-node-hover: #232930;
+  --scope-line: #2d333b;
+  --scope-line-strong: #3a414a;
+  --scope-grid: rgba(233, 231, 223, 0.055);
+  --scope-ink: #e9e7df;
+  --scope-ink-2: #aab0b8;
+  /* 三级墨色要在节点框（常态与悬停）上保持 ≥ 4.5:1，而不只是相对画布底色。 */
+  --scope-ink-3: #8b919a;
+  --scope-accent: #7c9bff;
+  --scope-copper: #d08a55;
+  --scope-block: #ff7b72;
+  --scope-warn: #e0a44a;
+  --scope-ok: #5bd3a0;
+  --scope-glow: rgba(124, 155, 255, 0.055);
+  --scope-vignette: rgba(0, 0, 0, 0.32);
+  --scope-sweep: rgba(124, 155, 255, 0.12);
+  --scope-target: rgba(124, 155, 255, 0.14);
+  --scope-chrome: rgba(20, 24, 29, 0.96);
+  --scope-veil: rgba(16, 19, 23, 0.82);
+  --scope-flow: rgba(224, 164, 74, 0.55);
+
+  /* ---------- 字体 ---------- */
+  --sans: 'Geist', 'Segoe UI Variable Text', 'Segoe UI', -apple-system, BlinkMacSystemFont, 'MiSans',
+    'HarmonyOS Sans SC', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei UI', 'Microsoft YaHei',
+    'Noto Sans SC', sans-serif;
+  --display: 'Geist', 'Segoe UI Variable Display', 'Segoe UI', -apple-system, BlinkMacSystemFont, 'MiSans',
+    'HarmonyOS Sans SC', 'PingFang SC', 'Microsoft YaHei UI', 'Microsoft YaHei', 'Noto Sans SC', sans-serif;
+  --mono: 'Geist Mono', 'Cascadia Code', 'Cascadia Mono', 'SF Mono', 'JetBrains Mono', 'Segoe UI Mono', Consolas,
+    'Liberation Mono', monospace;
+
+  /* 中文不捆绑网络字体：完整字库单字重约 7–11MB，且源码里的任意中文需要全量覆盖。
+     拉丁用自托管 Geist（SIL OFL），中文走系统栈，按平台取最清晰的一款。 */
+  --font-ui: var(--sans);
+  --font-code: var(--mono);
+
+  /* ---------- 字重：只有四档。中文系统字体只认 400 / 700，600 及以上即粗体 ---------- */
+  --w-regular: 400;
+  --w-medium: 500;
+  --w-semibold: 600;
+  --w-bold: 700;
+
+  /* ---------- 行高 ---------- */
+  --lh-display: 1.15;
+  --lh-tight: 1.35;
+  --lh-body: 1.6;
+  --lh-code: 1.65;
+
+  /* ---------- 字号层级 ---------- */
+  --fs-10: 11px;
+  --fs-11: 12px;
+  --fs-12: 13px;
+  --fs-13: 14px;
+  --fs-14: 14px;
+  --fs-16: 16px;
+  --fs-20: 20px;
+  --fs-28: 28px;
+  --fs-32: 32px;
+  --fs-38: 40px;
+  --code-fs: 13px;
+
+  /* ---------- 间距（4px 网格） ---------- */
+  --sp-1: 4px;
+  --sp-2: 8px;
+  --sp-3: 12px;
+  --sp-4: 16px;
+  --sp-5: 20px;
+  --sp-6: 24px;
+  --sp-7: 32px;
+  --sp-8: 40px;
+  --sp-9: 56px;
+
+  /* ---------- 尺寸：控件高度、列表行高、页面边距 ---------- */
+  --ctl-h-xs: 22px; /* 键帽、印章 */
+  --ctl-h-sm: 26px; /* 工具栏按钮、筛选片、紧凑输入 */
+  --ctl-h: 30px; /* 标准按钮与输入 */
+  --ctl-h-lg: 34px; /* 落地页与空状态的主操作 */
+  --row-h: 40px; /* 列表行 */
+  --page-x: 24px; /* 页面左右边距 */
+  --gap-panel: 16px; /* 面板之间的间距 */
+  --pop-w: 320px; /* 弹出菜单宽度 */
+  --dialog-w: 960px; /* 对话框默认宽度 */
+  --context-w: 420px; /* 右侧上下文面板宽度 */
+
+  /* ---------- 圆角 ---------- */
+  --r-1: 4px;
+  --r-2: 6px;
+  --r-3: 8px;
+  --r-4: 10px;
+  --r-5: 12px;
+
+  /* ---------- 阴影（仅浮层；模糊 ≤20px） ---------- */
+  --shadow-1: 0 1px 2px rgba(20, 22, 26, 0.05);
+  --shadow-2: 0 6px 14px -8px rgba(20, 22, 26, 0.18);
+  --shadow-3: 0 16px 20px -14px rgba(20, 22, 26, 0.26);
+  --shadow-4: 0 20px 22px -16px rgba(20, 22, 26, 0.32);
+
+  /* ---------- 动效：状态确认 120ms · 进入 180ms · 面板 260ms · 跨视图 420ms ---------- */
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --dur-1: 120ms;
+  --dur-2: 180ms;
+  --dur-3: 260ms;
+  --dur-4: 420ms;
+
+  /* ---------- 布局常量 ---------- */
+  --top-h: 46px;
+  --rail-w: 72px;
+  --status-h: 26px;
+  --tab-h: 40px;
+  --drawer-w: 400px;
+}
+
+[data-theme='darkroom'] {
+  --paper: #0c0e11;
+  --rail: #101216;
+  --panel: #14171c;
+  --panel-raised: #1a1e24;
+  --panel-sunk: #0f1115;
+
+  --ink: #f0efe9;
+  --ink-2: #b6b8be;
+  --ink-3: #8d9098;
+
+  --line: #24272d;
+  --line-strong: #363a42;
+
+  --indigo: #7c9bff;
+  --indigo-deep: #a9baff;
+  --indigo-soft: #18213c;
+  --cobalt-glow: rgba(124, 155, 255, 0.12);
+
+  --copper: #d08a55;
+  --copper-ink: #e0a26f;
+  --copper-soft: #2a1d14;
+
+  --seal-block: #ff7b72;
+  --seal-block-soft: #2a1514;
+  --seal-warn: #e0a44a;
+  --seal-warn-soft: #2a2112;
+  --seal-missing: #9a9da5;
+  --seal-missing-soft: #21242a;
+  --seal-ok: #5bd3a0;
+  --seal-ok-soft: #10241c;
+
+  --on-accent: #0c0e11;
+  --info: #93b9d0;
+  --info-soft: #16232c;
+
+  --hover: rgba(240, 239, 233, 0.06);
+  --active: rgba(240, 239, 233, 0.11);
+  --selected-line: rgba(124, 155, 255, 0.42);
+  --scrim: rgba(4, 5, 7, 0.6);
+
+  --shadow-1: 0 1px 2px rgba(0, 0, 0, 0.3);
+  --shadow-2: 0 6px 14px -8px rgba(0, 0, 0, 0.55);
+  --shadow-3: 0 16px 20px -14px rgba(0, 0, 0, 0.65);
+  --shadow-4: 0 20px 22px -16px rgba(0, 0, 0, 0.7);
+}
+
+/* ============================================================================
+   基础层
+   ========================================================================== */
+
+*,
+*::before,
+*::after {
   box-sizing: border-box;
 }
 
@@ -46,53 +266,180 @@ body,
   height: 100%;
 }
 
+html {
+  background: var(--paper);
+}
+
 body {
   margin: 0;
   overflow: hidden;
   background: var(--paper);
   color: var(--ink);
   font-family: var(--sans);
-  font-size: 12.5px;
-  line-height: 1.45;
-  font-feature-settings: "tnum" 1;
+  font-size: var(--fs-13);
+  line-height: 1.6;
+  letter-spacing: -0.001em;
+  font-feature-settings: 'tnum' 1, 'cv05' 1;
   font-optical-sizing: auto;
-  -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
 }
 
 button,
 input,
-select {
+select,
+textarea {
   font: inherit;
   color: inherit;
+}
+
+/* 占位文字：浏览器默认的 #757575 在暗室主题下只有 3.6:1，统一用次级墨色。 */
+::placeholder {
+  color: var(--ink-3);
+  opacity: 1;
 }
 
 button {
   cursor: pointer;
 }
 
-button:focus-visible,
-input:focus-visible,
-select:focus-visible,
-[tabindex]:focus-visible {
-  outline: 1px solid var(--indigo);
-  outline-offset: 1px;
+button:disabled {
+  cursor: default;
+}
+
+h1,
+h2,
+h3,
+h4,
+p,
+ul,
+ol,
+dl,
+dd,
+figure {
+  margin: 0;
+  padding: 0;
+}
+
+ul,
+ol {
+  list-style: none;
+}
+
+a {
+  color: var(--indigo);
+  text-decoration: none;
+}
+
+a:hover {
+  text-decoration: underline;
+}
+
+code,
+pre,
+kbd {
+  font-family: var(--mono);
 }
 
 ::selection {
-  background: var(--indigo-soft);
+  background: var(--indigo);
+  color: var(--on-accent);
 }
 
+/* 焦点：2px 内描边 + 钴蓝，不用外发光。 */
+:focus-visible {
+  outline: 2px solid var(--indigo);
+  outline-offset: 1px;
+}
+
+/* 等宽数字：所有数值、路径、编号、ID 强制使用。 */
 .mono {
   font-family: var(--mono);
   font-variant-numeric: tabular-nums;
 }
 
+/* 小号分区标签：中文短标签，不再用大写英文与宽字距。 */
+.view-kicker,
+.section-kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-family: var(--sans);
+  font-size: var(--fs-11);
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--ink-3);
+}
+
+.view-kicker::before {
+  content: '';
+  width: 12px;
+  height: 1px;
+  background: var(--indigo);
+}
+
+/* ---------- 滚动条：细、可辨、不抢视线 ---------- */
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--line-strong) transparent;
+}
+
+*::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+*::-webkit-scrollbar-thumb {
+  border: 3px solid transparent;
+  border-radius: 8px;
+  background: var(--line-strong);
+  background-clip: content-box;
+}
+
+*::-webkit-scrollbar-thumb:hover {
+  background: var(--ink-3);
+  background-clip: content-box;
+}
+
+/* ---------- 动效偏好 ---------- */
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
   *::after {
-    transition-duration: 0.01ms !important;
     animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }
+
+[data-motion='reduced'] *,
+[data-motion='reduced'] *::before,
+[data-motion='reduced'] *::after {
+  animation: none !important;
+  transition: none !important;
+}
+
+/* ---------- 紧凑密度 ---------- */
+
+[data-density='compact'] {
+  --top-h: 42px;
+  --status-h: 24px;
+  --tab-h: 36px;
+}
+
+/* 代码字号：设置页可切换 12 / 13 / 14px，只影响代码区域。 */
+[data-code-size='12'] {
+  --code-fs: 12px;
+}
+
+[data-code-size='14'] {
+  --code-fs: 14px;
+}
+
+:where(button, input, select, textarea):disabled { color: var(--disabled-ink); cursor: default; }

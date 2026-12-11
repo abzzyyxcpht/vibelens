@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { defineConfig, loadEnv } from 'vite';
 import type { Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
@@ -44,12 +46,29 @@ function deepAuditDevProxy(env: Record<string, string | undefined>): Plugin {
   };
 }
 
+function offlineAssets(): Plugin {
+  return {
+    name: 'vibelens-offline-assets',
+    apply: 'build',
+    enforce: 'post',
+    generateBundle(_, bundle) {
+      const assets = Object.keys(bundle).filter((name) => name.startsWith('assets/')).sort();
+      const template = readFileSync(new URL('./public/sw.js', import.meta.url), 'utf8');
+      const revision = createHash('sha256').update(assets.join('|')).update(template)
+        .update(readFileSync(new URL('./index.html', import.meta.url))).digest('hex').slice(0, 16);
+      this.emitFile({ type: 'asset', fileName: 'sw.js', source: template
+        .replace('const ASSETS = [];', `const ASSETS = ${JSON.stringify(assets)};`)
+        .replace("'development'", JSON.stringify(revision)) });
+    },
+  };
+}
+
 // base './' 保证 TRAE 一键部署与任意子路径静态托管共用同一份产物。
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '');
   return {
     base: './',
-    plugins: [react(), deepAuditDevProxy({ ...process.env, ...env })],
+    plugins: [react(), deepAuditDevProxy({ ...process.env, ...env }), offlineAssets()],
     build: {
       target: 'es2022',
       sourcemap: false,
@@ -60,6 +79,10 @@ export default defineConfig(({ mode }) => {
     },
     server: {
       port: 5173,
+      watch: {
+        // 截图、会话与打包产物不属于源码；避免 Windows 文件锁把开发服务器打断。
+        ignored: ['**/.screenshots/**', '**/.zwork/**', '**/release/**', '**/dist/**'],
+      },
     },
     optimizeDeps: {
       noDiscovery: true,

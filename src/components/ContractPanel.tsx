@@ -1,239 +1,264 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { buildFixPreview } from '../core/compiler/fixPreview';
+import { inspectContract } from '../core/compiler/quality';
 import { compilerFileName } from '../core/compiler/traeSolo';
 import { buildContractZip, downloadBlob, downloadText } from '../core/ingest/download';
 import { useAppStore } from '../state/store';
+import { notify } from '../state/toast';
+import { Icon } from './icons';
 import { TraeWriteDialog } from './TraeWriteDialog';
+import '../styles/delivery.css';
 
-type ArtifactTab = 'spec' | 'rules' | 'skill';
+function DocumentMark() {
+  return (
+    <div className="document-mark" aria-hidden="true">
+      <i />
+      <i />
+      <i />
+    </div>
+  );
+}
 
 export function ContractPanel() {
   const contract = useAppStore((state) => state.contract);
-  const contractStale = useAppStore((state) => state.contractStale);
-  const checkedIds = useAppStore((state) => state.checkedIds);
+  const session = useAppStore((state) => state.repairSession);
+  const stale = useAppStore((state) => state.contractStale);
+  const checked = useAppStore((state) => state.checkedIds);
   const findings = useAppStore((state) => state.findings);
   const files = useAppStore((state) => state.files);
   const blast = useAppStore((state) => state.blast);
-  const compileContract = useAppStore((state) => state.compileContract);
+  const compile = useAppStore((state) => state.compileContract);
   const setChecked = useAppStore((state) => state.setChecked);
+  const setView = useAppStore((state) => state.setView);
   const desktop = useAppStore((state) => state.desktop);
-  const desktopAvailable = typeof window !== 'undefined' && Boolean(window.vibelens?.isDesktop);
-  const [artifactTab, setArtifactTab] = useState<ArtifactTab>('spec');
-  const [copied, setCopied] = useState(false);
+  const [chosenPath, setChosenPath] = useState('');
   const [writeOpen, setWriteOpen] = useState(false);
-
-  useEffect(() => {
-    setArtifactTab('spec');
-    setCopied(false);
-  }, [contract?.contractId]);
-
-  const checkedFindings = findings.filter((finding) => checkedIds.includes(finding.id));
+  const selected = useMemo(() => {
+    const ids = new Set(checked);
+    return findings.filter((item) => ids.has(item.id));
+  }, [checked, findings]);
+  const quality = useMemo(
+    () =>
+      contract &&
+      session &&
+      inspectContract({
+        contract,
+        selected: session.baselineFindings,
+        findings,
+        files,
+        stale,
+        expectedTargets: session.scope?.targets.map((item) => item.path),
+        expectedFrozen: session.frozen.map((item) => item.path),
+      }),
+    [contract, session, findings, files, stale],
+  );
+  const ready = Boolean(quality?.ready);
+  const artifact = contract?.artifacts.find((item) => item.path === chosenPath) ?? contract?.artifacts[0];
   const previews = useMemo(
     () =>
-      findings
-        .filter((finding) => checkedIds.includes(finding.id))
+      selected
         .slice(0, 8)
-        .map((finding) => buildFixPreview(finding, files))
-        .filter((preview): preview is NonNullable<typeof preview> => preview !== null)
+        .map((item) => buildFixPreview(item, files))
+        .filter((item) => item !== null)
         .slice(0, 4),
-    [checkedIds, findings, files],
+    [selected, files],
   );
-  const involvedFiles = new Set(checkedFindings.map((finding) => finding.file)).size;
-  const skillArtifact = contract?.artifacts.find((artifact) => artifact.path.includes('/skills/'));
-  const artifactPath = contract
-    ? artifactTab === 'spec'
-      ? contract.specPath
-      : artifactTab === 'rules'
-        ? contract.rulesPath
-        : skillArtifact?.path
-    : undefined;
-  const content = contract && artifactPath
-    ? contract.artifacts.find((artifact) => artifact.path === artifactPath)?.content ?? ''
-    : '';
-
-  const downloadZip = () => {
-    if (!contract) return;
-    downloadBlob(compilerFileName(contract.contractId), buildContractZip(contract.artifacts));
-  };
-
-  const downloadCurrent = () => {
-    if (!contract) return;
-    const filename =
-      artifactTab === 'spec' ? 'vibe-fix-spec.md' : artifactTab === 'rules' ? 'vibe-guard.md' : 'vibe-project-skill.md';
-    downloadText(filename, content);
-  };
-
-  const copyCurrent = async () => {
-    if (!content) return;
+  const currentTargets =
+    !contract && blast ? findings.filter((item) => item.file === blast.targetPath) : [];
+  const download = (zip: boolean) => {
+    if (!ready || !contract || !artifact) return;
     try {
-      await navigator.clipboard.writeText(content);
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 1400);
+      if (zip) downloadBlob(compilerFileName(contract.contractId), buildContractZip(contract.artifacts));
+      else downloadText(artifact.path.split('/').at(-1)!, artifact.content);
+      notify(zip ? '已生成契约 ZIP 并请求下载' : '已生成 Markdown 并请求下载', {
+        key: 'contract-download',
+        tone: 'ok',
+      });
     } catch {
-      setCopied(false);
+      notify('生成下载文件失败，可重试或复制当前文档。', { key: 'contract-download', tone: 'danger' });
     }
   };
+  const copy = async () => {
+    if (!ready || !artifact) return;
+    try {
+      await navigator.clipboard.writeText(artifact.content);
+      notify('已复制当前文档', { tone: 'ok' });
+    } catch {
+      notify('浏览器未允许复制，可下载当前文档。', { tone: 'warn' });
+    }
+  };
+  const scopeActions = currentTargets.length > 0 && (
+    <button
+      className="btn"
+      onClick={() =>
+        setChecked(
+          currentTargets.map((item) => item.id),
+          true,
+        )
+      }
+    >
+      加入当前靶点的 {currentTargets.length} 条风险
+    </button>
+  );
 
-  const currentTargetFindings = blast
-    ? findings.filter((finding) => finding.file === blast.targetPath)
-    : [];
+  if (!contract && !selected.length) {
+    return (
+      <section className="contract-desk idle">
+        <DocumentMark />
+        <div>
+          <h2>创建修复契约</h2>
+          <p>选择本次要解决的风险，将允许修改的文件、冻结边界与验收条件交给 TRAE。</p>
+        </div>
+        <div className="artifact-pair">
+          <div>
+            <b>Fix Spec</b>
+            <span>修复目标与验收</span>
+          </div>
+          <div>
+            <b>Guard</b>
+            <span>修改边界与约束</span>
+          </div>
+        </div>
+        <div className="delivery-actions">
+          <button className="btn primary" onClick={() => setView('risks')}>
+            选择风险 <span aria-hidden="true">→</span>
+          </button>
+          {scopeActions}
+        </div>
+      </section>
+    );
+  }
 
   return (
-    <div className="panel-scroll">
-      <div className="contract-scroll">
-        <div className="contract-summary">
-          <div className="cell">
-            <div className="label">勾选缺陷</div>
-            <div className="value">{contract ? contract.summary.findings : checkedIds.length}</div>
-          </div>
-          <div className="cell">
-            <div className="label">手术靶点</div>
-            <div className="value">{contract ? contract.summary.targets : '—'}</div>
-          </div>
-          <div className="cell">
-            <div className="label">冻结文件</div>
-            <div className="value">{contract ? contract.summary.frozen : '—'}</div>
-          </div>
-          <div className="cell">
-            <div className="label">冲击指数</div>
-            <div className="value">{contract ? contract.summary.score : '—'}</div>
-          </div>
+    <section className="contract-desk">
+      <div className="desk-document">
+        <DocumentMark />
+        <div>
+          <h2>{contract ? '修复契约' : '契约草稿'}</h2>
+          <p>
+            {contract ? contract.contractId : 'TRAE SOLO'}
+            <span> · </span>
+            {contract
+              ? `${contract.summary.targets} 个靶点 · ${contract.summary.frozen} 个冻结文件 · 冲击指数 ${contract.summary.score}`
+              : `${selected.length} 条风险，涉及 ${new Set(selected.map((item) => item.file)).size} 个文件`}
+          </p>
         </div>
-
-        <div className="contract-actions">
-          <button
-            className="btn primary"
-            type="button"
-            disabled={checkedIds.length === 0}
-            onClick={compileContract}
-          >
-            {contract ? '重新编译' : '编译 TRAE SOLO 契约'}
-          </button>
-          {contract && (
-            <>
-              <button className="btn" type="button" onClick={downloadZip}>
-                下载 ZIP
-              </button>
-              <button className="btn" type="button" onClick={downloadCurrent}>
-                下载当前 MD
-              </button>
-              <button className="btn" type="button" onClick={() => void copyCurrent()}>
-                {copied ? '已复制' : '复制'}
-              </button>
-              {desktopAvailable && desktop && (
-                <button className="btn" type="button" onClick={() => setWriteOpen(true)}>
-                  写入 .trae/
-                </button>
-              )}
-            </>
-          )}
-        </div>
-
-        {checkedIds.length === 0 && !contract && (
-          <div className="blank-note" style={{ marginTop: 10 }}>
-            先在缺陷列表勾选要修复的条目。契约会自动合并每条缺陷的冲击波，计算手术靶点与冻结白名单，再逆向编译为
-            TRAE SOLO 可执行规范。
-          </div>
-        )}
-
-        {checkedIds.length > 0 && (
-          <div className="contract-meta">
-            <div>
-              已勾选 {checkedIds.length} 条缺陷 · 涉及 {involvedFiles} 个文件
-            </div>
-            <div>编译为纯函数 · 不调用模型 · Layer 0 零费用</div>
-          </div>
-        )}
-
-        {previews.length > 0 && (
-          <div className="fix-preview">
-            <div className="section-head">
-              <h3>最小修改 Diff</h3>
-              <span>{previews.length} / {checkedIds.length}</span>
-            </div>
-            {previews.map((preview) => (
-              <div className="diff-block" key={preview.findingId}>
-                <div className="diff-head">
-                  <span>{preview.title}</span>
-                  <span className="path" title={preview.file}>
-                    {preview.file}
-                  </span>
-                </div>
-                <p className="diff-why">{preview.rationale}</p>
-                <pre className="diff-pre">{preview.diff}</pre>
-              </div>
-            ))}
-          </div>
-        )}
-
-        {contract && (
-          <>
-            <div className="contract-meta">
-              <div>
-                CONTRACT <span className="path">{contract.contractId}</span>
-                {contractStale && <span className="stale-badge">勾选已变更 · 需重编译</span>}
-              </div>
-              <div>
-                COMPILER {contract.label} / {contract.targetId}
-              </div>
-              <div>GENERATED {contract.generatedAt.replace('T', ' ').slice(0, 19)}</div>
-              <div>
-                SPEC <span className="path">{contract.specPath}</span>
-              </div>
-              <div>
-                RULES <span className="path">{contract.rulesPath}</span>
-              </div>
-              {skillArtifact && (
-                <div>
-                  SKILL <span className="path">{skillArtifact.path}</span>
-                </div>
-              )}
-            </div>
-
-            <div className="artifact-tabs">
-              <button
-                className={`artifact-tab ${artifactTab === 'spec' ? 'active' : ''}`}
-                type="button"
-                onClick={() => setArtifactTab('spec')}
-              >
-                vibe-fix-spec.md
-              </button>
-              <button
-                className={`artifact-tab ${artifactTab === 'rules' ? 'active' : ''}`}
-                type="button"
-                onClick={() => setArtifactTab('rules')}
-              >
-                vibe-guard.md
-              </button>
-              {skillArtifact && (
-                <button
-                  className={`artifact-tab ${artifactTab === 'skill' ? 'active' : ''}`}
-                  type="button"
-                  onClick={() => setArtifactTab('skill')}
-                >
-                  SKILL.md
-                </button>
-              )}
-            </div>
-            <pre className="code-preview">{content}</pre>
-          </>
-        )}
-
-        {!contract && currentTargetFindings.length > 0 && (
-          <div className="blast-actions">
-            <button
-              className="btn tiny"
-              type="button"
-              onClick={() => setChecked(currentTargetFindings.map((finding) => finding.id), true)}
-            >
-              勾选当前靶点 {currentTargetFindings.length} 条缺陷
-            </button>
-          </div>
-        )}
       </div>
-      {writeOpen && contract && (
+      {quality && (
+        <details
+          className={'quality-review' + (ready ? '' : ' stopped')}
+          key={ready ? 'review' : 'stopped'}
+          open={!ready}
+        >
+          <summary>
+            <strong>{ready ? '契约检查通过' : '契约需要更新'}</strong>
+            <span>
+              {quality.checks.filter((item) => item.status === 'pass').length} / {quality.checks.length}{' '}
+              项通过
+            </span>
+          </summary>
+          <ul>
+            {quality.checks.map((item) => (
+              <li key={item.id} data-state={item.status}>
+                <span className="quality-indicator">
+                  {item.status === 'stop' ? '需处理' : item.status === 'notice' ? '提醒' : '通过'}
+                </span>
+                <div>
+                  <b>{item.label}</b>
+                  <p>{item.detail}</p>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+      {quality?.checks.find((item) => item.id === 'other')?.status === 'notice' && (
+        <p className="delivery-advisory">{quality.checks.find((item) => item.id === 'other')!.detail}</p>
+      )}
+      <div className="delivery-actions">
+        {contract && (
+          <button className="btn primary" disabled={!ready} onClick={() => download(true)}>
+            <Icon name="download" size={16} />
+            下载 ZIP
+          </button>
+        )}
+        <button
+          className={'btn' + (!contract || stale ? ' primary' : '')}
+          disabled={!selected.length}
+          onClick={compile}
+        >
+          {contract ? '重新编译' : '编译 TRAE SOLO 契约'}
+        </button>
+        {desktop && window.vibelens?.isDesktop && contract && (
+          <button className="btn" disabled={!ready} onClick={() => setWriteOpen(true)}>
+            写入 .trae/
+          </button>
+        )}
+        {scopeActions}
+      </div>
+      {contract && artifact && (
+        <div className="artifact-reader">
+          <div className="artifact-reader-bar">
+            <div className="artifact-switch" role="group" aria-label="契约文档">
+              {contract.artifacts.map((item) => (
+                <button
+                  key={item.path}
+                  type="button"
+                  aria-pressed={artifact.path === item.path}
+                  onClick={() => setChosenPath(item.path)}
+                >
+                  {item.path === contract.specPath
+                    ? 'Fix Spec'
+                    : item.path === contract.rulesPath
+                      ? 'Guard'
+                      : 'Skill'}
+                </button>
+              ))}
+            </div>
+            <div className="delivery-actions">
+              <button className="text-btn" disabled={!ready} onClick={() => void copy()}>
+                复制
+              </button>
+              <button className="text-btn" disabled={!ready} onClick={() => download(false)}>
+                下载 MD
+              </button>
+            </div>
+          </div>
+          <p className="artifact-path mono">{artifact.path}</p>
+          <pre className="artifact-content" tabIndex={0} aria-label="契约原文">
+            {artifact.content}
+          </pre>
+          <details className="desk-meta">
+            <summary>编译记录</summary>
+            <p>
+              {contract.label} · {contract.targetId} ·{' '}
+              {new Date(contract.generatedAt).toLocaleString('zh-CN')}
+            </p>
+          </details>
+        </div>
+      )}
+      {previews.length > 0 && (
+        <details className="desk-preview" open={!contract}>
+          <summary>
+            最小修改 Diff <span>{previews.length} 份参考预览</span>
+          </summary>
+          {previews.map((preview) => (
+            <div className="diff-block" key={preview.findingId}>
+              <div className="diff-head">
+                <b>{preview.title}</b>
+                <span className="path">{preview.file}</span>
+              </div>
+              <p className="diff-why">{preview.rationale}</p>
+              <pre className="diff-pre" tabIndex={0}>
+                {preview.diff}
+              </pre>
+            </div>
+          ))}
+        </details>
+      )}
+      {writeOpen && ready && contract && (
         <TraeWriteDialog artifacts={contract.artifacts} onClose={() => setWriteOpen(false)} />
       )}
-    </div>
+    </section>
   );
 }
