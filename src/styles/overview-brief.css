@@ -170,3 +170,119 @@
   background: var(--panel);
   font-weight: var(--w-semibold);
 }
+
+.brief-onboarding {
+  margin-top: var(--sp-5);
+  padding-top: var(--sp-4);
+  border-top: 1px solid var(--line);
+}
+.brief-onboarding-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+}
+.brief-onboarding-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr);
+  gap: var(--sp-5);
+  margin-top: var(--sp-2);
+}
+.brief-reading h3,
+.brief-surface h3 {
+  margin-bottom: var(--sp-2);
+  font-size: var(--fs-12);
+  font-weight: var(--w-semibold);
+  color: var(--ink-2);
+  background: var(--paper);
+}
+.brief-reading ol,
+.brief-surface ul {
+  display: grid;
+}
+.brief-reading li button,
+.brief-surface li button {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  width: 100%;
+  padding: var(--sp-2) var(--sp-1);
+  border: 0;
+  border-top: 1px solid var(--line);
+  background: var(--paper);
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+}
+.brief-reading li button:hover,
+.brief-surface li button:hover {
+  background: var(--hover);
+}
+.brief-step-idx {
+  flex: none;
+  font-size: var(--fs-11);
+  font-weight: var(--w-semibold);
+  color: var(--copper-ink);
+  background: transparent;
+}
+.brief-step-body {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  gap: 2px;
+}
+.brief-step-body b {
+  font-size: var(--fs-12);
+  color: var(--ink);
+  background: transparent;
+  overflow-wrap: anywhere;
+}
+.brief-step-body small {
+  font-size: var(--fs-11);
+  color: var(--ink-2);
+  background: transparent;
+}
+.brief-method {
+  flex: none;
+  min-width: 44px;
+  padding: 1px 5px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-1);
+  background: var(--panel);
+  color: var(--ink);
+  font-size: var(--fs-11);
+  font-weight: var(--w-semibold);
+  text-align: center;
+}
+.brief-method.out {
+  background: var(--info-soft);
+  color: var(--info);
+  border-color: var(--line-strong);
+}
+.brief-endpoint {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--fs-12);
+  color: var(--ink);
+  background: transparent;
+}
+.brief-surface li small {
+  flex: none;
+  font-size: var(--fs-11);
+  color: var(--ink-2);
+  background: transparent;
+}
+.brief-surface-meta {
+  margin-top: var(--sp-3);
+  font-size: var(--fs-11);
+  color: var(--ink-3);
+  background: var(--paper);
+}
+@media (max-width: 760px) {
+  .brief-onboarding-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--sp-4);
+  }
+}

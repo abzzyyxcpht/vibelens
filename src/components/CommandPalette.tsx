@@ -1,12 +1,16 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import type { KeyboardEvent, ReactNode } from 'react';
+import { buildOnboardingBrief, renderOnboardingMarkdown } from '../core/health/onboarding';
+import { downloadText } from '../core/ingest/download';
 import { fuzzyMatch, splitByRanges } from '../core/palette/match';
 import { searchCommands, type SearchableCommand } from '../core/palette/search';
 import { ruleRegistry } from '../core/registry';
 import { LAYER_LABEL, SEVERITY_LABEL } from '../core/types';
+import { safeFileName } from '../lib/export';
 import { recentWorkspaces, bookmarkRepoTarget } from '../state/workspaceHistory';
 import { SAMPLE_PROJECTS } from '../samples/manifest';
 import { toggledTheme, useAppStore, type WorkspaceView } from '../state/store';
+import { notify } from '../state/toast';
 import { Icon, type IconName } from './icons';
 import { useDialogFocus } from './useDialogFocus';
 
@@ -90,6 +94,27 @@ export function CommandPalette({ onClose }: { onClose(): void }) {
         'source code',
       );
       add('passport', '操作', '上线健康护照', '查看与导出报告', 'award', () => state.setOverlay('passport'));
+      add(
+        'export-onboarding',
+        '操作',
+        '导出架构导读 ARCHITECTURE.md',
+        '基于真实 AST 生成阅读路线与接口清单',
+        'download',
+        () => {
+          const current = useAppStore.getState();
+          const brief = buildOnboardingBrief({
+            label: current.source?.label ?? '未命名项目',
+            files: current.files,
+            parsed: current.parsed,
+            graph: current.graph,
+            dependencies: current.dependencies,
+            findings: current.findings,
+          });
+          downloadText(`${safeFileName(current.source?.label ?? 'vibelens')}-ARCHITECTURE.md`, renderOnboardingMarkdown(brief));
+          notify('已导出架构导读 ARCHITECTURE.md', { key: 'onboarding-md', tone: 'ok' });
+        },
+        'architecture onboarding doc markdown',
+      );
       add(
         'rescan',
         '操作',

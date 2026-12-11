@@ -1,22 +1,57 @@
 import { useMemo, useState } from 'react';
 import { buildReleaseReview, type ReleaseCheckStatus } from '../../core/health/releaseReview';
+import type { FindingCategory } from '../../core/types';
 import { useAppStore } from '../../state/store';
 import '../../styles/delivery.css';
 
 const labels: Record<ReleaseCheckStatus, string> = { pass: '通过', risk: '存在风险', unchecked: '待核验' };
 
+const CATEGORY_FOR_CHECK: Partial<Record<string, FindingCategory>> = {
+  supply: 'dependency',
+  deploy: 'deploy',
+  visual: 'visual',
+  functional: 'hollow',
+};
+
 export function LaunchView() {
   const snapshot = useAppStore((state) => state.healthSnapshot);
   const findings = useAppStore((state) => state.findings);
   const supply = useAppStore((state) => state.supplyStatus);
+  const rulePreset = useAppStore((state) => state.rulePreset);
   const setView = useAppStore((state) => state.setView);
   const setOverlay = useAppStore((state) => state.setOverlay);
+  const setCategoryFilter = useAppStore((state) => state.setCategoryFilter);
+  const setSeverityFilter = useAppStore((state) => state.setSeverityFilter);
+  const focusFinding = useAppStore((state) => state.focusFinding);
+  const scanSupply = useAppStore((state) => state.scanSupply);
+  const setRulePreset = useAppStore((state) => state.setRulePreset);
   const [filter, setFilter] = useState<'all' | ReleaseCheckStatus>('all');
+
   const { checks, counts, verdict } = useMemo(
     () => buildReleaseReview(snapshot, findings, supply),
     [snapshot, findings, supply],
   );
   const visible = filter === 'all' ? checks : checks.filter((item) => item.status === filter);
+
+  const openRiskCheck = (checkId: string) => {
+    if (checkId === 'architecture') {
+      setView('architecture');
+      return;
+    }
+    setSeverityFilter('all');
+    const category = CATEGORY_FOR_CHECK[checkId];
+    if (category) {
+      setCategoryFilter(category);
+      const first = findings.find((item) => item.category === category);
+      if (first) focusFinding(first.id, { keepTab: true });
+    } else {
+      setCategoryFilter('all');
+      const firstSecurity = findings.find((item) => ['secret', 'permission', 'xss'].includes(item.category));
+      if (firstSecurity) focusFinding(firstSecurity.id, { keepTab: true });
+    }
+    setView('risks');
+  };
+
   return (
     <div className="view-card launch-view">
       <header className="view-head">
@@ -64,13 +99,35 @@ export function LaunchView() {
             </div>
           </div>
           <ul>
-            {visible.map((item) => (
-              <li key={item.id}>
-                <b>{item.label}</b>
-                <span>{item.detail}</span>
-                <strong data-state={item.status}>{labels[item.status]}</strong>
-              </li>
-            ))}
+            {visible.map((item) => {
+              const canRecheckSupply = item.id === 'supply' && item.status === 'unchecked' && supply !== 'loading';
+              const canSwitchFull =
+                item.status === 'unchecked' && item.id !== 'mobile' && item.id !== 'supply' && rulePreset !== 'full';
+              return (
+                <li key={item.id}>
+                  <b>{item.label}</b>
+                  <span>{item.detail}</span>
+                  <div className="release-item-tail">
+                    <strong data-state={item.status}>{labels[item.status]}</strong>
+                    {item.status === 'risk' && (
+                      <button className="text-btn" type="button" onClick={() => openRiskCheck(item.id)}>
+                        去处理 →
+                      </button>
+                    )}
+                    {canRecheckSupply && (
+                      <button className="text-btn" type="button" onClick={() => void scanSupply()}>
+                        重新核验
+                      </button>
+                    )}
+                    {canSwitchFull && (
+                      <button className="text-btn" type="button" onClick={() => setRulePreset('full')}>
+                        切至全栈规则
+                      </button>
+                    )}
+                  </div>
+                </li>
+              );
+            })}
           </ul>
           {!visible.length && <p role="status">当前没有符合此状态的检查项。</p>}
         </section>

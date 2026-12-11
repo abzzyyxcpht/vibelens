@@ -721,3 +721,9 @@
     grid-column: 1 / -1;
   }
 }
+
+.release-item-tail {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-3);
+}

@@ -1,17 +1,22 @@
 import { useMemo } from 'react';
 import { selectMeasuredPriorities } from '../../state/findingPriorities';
 import { recommendCycleBreaks } from '../../core/graph/cycleBreak';
+import { buildOnboardingBrief, renderOnboardingMarkdown } from '../../core/health/onboarding';
 import {
   buildHealthPassport,
   computeHealthSnapshot,
   HEALTH_DIMENSION_LABEL,
   HEALTH_DIMENSION_ORDER,
 } from '../../core/health/metrics';
+import { downloadText } from '../../core/ingest/download';
 import { LAYER_LABEL, LAYER_ORDER } from '../../core/types';
 import type { HealthSnapshot, LayerId, Severity } from '../../core/types';
 import { formatNumber } from '../../core/utils/hash';
 import { basename } from '../../core/utils/path';
+import { copyWithFeedback } from '../../lib/clipboard';
+import { safeFileName } from '../../lib/export';
 import { useAppStore } from '../../state/store';
+import { notify } from '../../state/toast';
 import { Icon } from '../icons';
 import { SeverityChip } from '../SeverityChip';
 import '../../styles/overview-brief.css';
@@ -58,6 +63,7 @@ function HealthIris({ snapshot, pendingDim }: { snapshot: HealthSnapshot | null;
 export function OverviewView() {
   const source = useAppStore((state) => state.source);
   const files = useAppStore((state) => state.files);
+  const parsed = useAppStore((state) => state.parsed);
   const graph = useAppStore((state) => state.graph);
   const findings = useAppStore((state) => state.findings);
   const healthSnapshot = useAppStore((state) => state.healthSnapshot);
@@ -69,6 +75,7 @@ export function OverviewView() {
   const setView = useAppStore((state) => state.setView);
   const setOverlay = useAppStore((state) => state.setOverlay);
   const openSimulation = useAppStore((state) => state.openSimulation);
+  const openSource = useAppStore((state) => state.openSource);
   const focusFinding = useAppStore((state) => state.focusFinding);
   const setWatching = useAppStore((state) => state.setWatching);
   const refreshDesktopProject = useAppStore((state) => state.refreshDesktopProject);
@@ -129,6 +136,27 @@ export function OverviewView() {
   const blockers = priorities.filter(({ finding }) => finding.severity === 'blocker').length;
   const warnings = priorities.filter(({ finding }) => finding.severity === 'warning').length;
   const topCycleBreak = useMemo(() => recommendCycleBreaks(graph)[0] ?? null, [graph]);
+  const onboarding = useMemo(
+    () =>
+      buildOnboardingBrief({
+        label: source?.label ?? '未命名项目',
+        files,
+        parsed,
+        graph,
+        dependencies,
+        findings,
+      }),
+    [source?.label, files, parsed, graph, dependencies, findings],
+  );
+  const exportOnboarding = () => {
+    const md = renderOnboardingMarkdown(onboarding);
+    downloadText(`${safeFileName(source?.label ?? 'vibelens')}-ARCHITECTURE.md`, md);
+    notify('已生成架构导读说明书 ARCHITECTURE.md 并请求下载', { key: 'onboarding-md', tone: 'ok' });
+  };
+  const copyOnboarding = () => {
+    const md = renderOnboardingMarkdown(onboarding);
+    void copyWithFeedback(md, '已复制架构导读 Markdown，可直接粘贴给 TRAE 作为项目上下文');
+  };
   const lead = priorities[0];
   const queue = priorities.slice(repairSession ? 0 : 1, repairSession ? 4 : 5);
   const openFinding = (id: string, view: 'risks' | 'architecture') => {
@@ -261,6 +289,72 @@ export function OverviewView() {
           )}
         </section>
       </div>
+      <section className="brief-onboarding" aria-label="代码导读与接口清册">
+        <header className="brief-section-head">
+          <h2>代码导读与接口清册</h2>
+          <div className="brief-onboarding-actions">
+            <button className="text-btn" type="button" onClick={copyOnboarding}>
+              复制导读
+            </button>
+            <button className="text-btn" type="button" onClick={exportOnboarding}>
+              导出 ARCHITECTURE.md
+            </button>
+          </div>
+        </header>
+        <div className="brief-onboarding-grid">
+          <div className="brief-reading">
+            <h3>推荐源码阅读顺序</h3>
+            <ol>
+              {onboarding.readingOrder.map((step, index) => (
+                <li key={step.path}>
+                  <button type="button" onClick={() => openSource(step.path)}>
+                    <span className="brief-step-idx mono">{String(index + 1).padStart(2, '0')}</span>
+                    <span className="brief-step-body">
+                      <b className="mono">{step.path}</b>
+                      <small>{step.role} · {step.reason}</small>
+                    </span>
+                    <Icon name="arrowRight" size={14} />
+                  </button>
+                </li>
+              ))}
+            </ol>
+          </div>
+          <div className="brief-surface">
+            <h3>接口路由与外部端点</h3>
+            {onboarding.routes.length > 0 || onboarding.endpoints.length > 0 ? (
+              <ul>
+                {onboarding.routes.slice(0, 5).map((route) => (
+                  <li key={`r:${route.method}:${route.path}:${route.file}:${route.line}`}>
+                    <button type="button" onClick={() => openSource(route.file, route.line)}>
+                      <span className="brief-method mono">{route.method}</span>
+                      <span className="brief-endpoint mono">{route.path}</span>
+                      <small className="mono">{basename(route.file)}:{route.line}</small>
+                    </button>
+                  </li>
+                ))}
+                {onboarding.endpoints.slice(0, 4).map((ep) => (
+                  <li key={`e:${ep.method}:${ep.url}:${ep.file}:${ep.line}`}>
+                    <button type="button" onClick={() => openSource(ep.file, ep.line)}>
+                      <span className="brief-method out mono">OUT</span>
+                      <span className="brief-endpoint mono" title={ep.url}>{ep.url}</span>
+                      <small className="mono">{basename(ep.file)}:{ep.line}</small>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="empty-line">当前扫描未检测到显式 HTTP 路由或外部 URL 端点。</p>
+            )}
+            <p className="brief-surface-meta">
+              依赖生态：
+              {onboarding.ecosystems.length > 0
+                ? onboarding.ecosystems.map((item) => `${item.ecosystem} ×${item.count}`).join(' · ')
+                : '无声明外部依赖'}
+            </p>
+          </div>
+        </div>
+      </section>
+
       <section className="brief-change">
         <Icon name="timeline" size={18}/><div><h2>最近变化</h2>
           {healthDiff ? <p>就绪分 {healthDiff.readinessDelta >= 0 ? '+' : ''}{healthDiff.readinessDelta}，新增 {healthDiff.newBlockers} 项阻断，清除 {healthDiff.clearedBlockers} 项阻断。</p>

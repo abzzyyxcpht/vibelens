@@ -1,0 +1,27 @@
+name: VibeLens Quality Gates
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: TypeScript type check
+        run: npx tsc --noEmit
+      - name: Unit tests
+        run: npm test
+      - name: Built-in sample baseline audit
+        run: npm run audit:samples
+      - name: Self-audit gate (0 blockers, readiness >= 95)
+        run: npm run audit:self
+      - name: Production bundle build
+        run: npm run build
