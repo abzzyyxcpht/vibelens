@@ -1,5 +1,9 @@
 import { useMemo, useState } from 'react';
 import { prioritizeFinding } from '../core/audit/priority';
+import { buildFixPreview } from '../core/compiler/fixPreview';
+import { downloadBlob } from '../core/ingest/download';
+import { safeFileName } from '../lib/export';
+import { notify } from '../state/toast';
 import { buildImpactChain } from '../core/graph/impact';
 import { LAYER_LABEL } from '../core/types';
 import type { Finding } from '../core/types';
@@ -18,19 +22,19 @@ import { SeverityChip } from './SeverityChip';
 function RiskSummary({ findings, onPick }: { findings: Finding[]; onPick: (id: string) => void }) {
   const counts = useMemo(() => {
     const next = { blocker: 0, warning: 0, missing: 0 };
-    for (const item of findings) next[item.severity] += 1;
+    for (const item of findings) if (item.origin !== 'semantic') next[item.severity] += 1;
     return next;
   }, [findings]);
   const topRules = useMemo(() => {
     const map = new Map<string, number>();
-    for (const item of findings) map.set(item.ruleId, (map.get(item.ruleId) ?? 0) + 1);
+    for (const item of findings) if (item.origin !== 'semantic') map.set(item.ruleId, (map.get(item.ruleId) ?? 0) + 1);
     return [...map.entries()].sort((a, b) => b[1] - a[1]).slice(0, 5);
   }, [findings]);
   const aiCount = findings.filter((item) => item.origin === 'semantic').length;
   const trueBlockers = findings.filter(
     (item) => item.origin !== 'semantic' && item.severity === 'blocker',
   ).length;
-  const total = findings.length || 1;
+  const total = findings.length - aiCount || 1;
   const first =
     findings.find((item) => item.severity === 'blocker' && item.origin !== 'semantic') ??
     findings.find((item) => item.origin !== 'semantic') ??
@@ -78,7 +82,7 @@ function RiskSummary({ findings, onPick }: { findings: Finding[]; onPick: (id: s
       </div>
 
       <div className="risk-summary-cols">
-        <section>
+        {topRules.length > 0 && <section>
           <h3>高频规则</h3>
           <ul className="risk-rule-list">
             {topRules.map(([rule, count]) => (
@@ -88,7 +92,7 @@ function RiskSummary({ findings, onPick }: { findings: Finding[]; onPick: (id: s
               </li>
             ))}
           </ul>
-        </section>
+        </section>}
         <section>
           <h3>建议动作</h3>
           <p>
@@ -137,6 +141,10 @@ export function RiskDetail() {
   const chain = useMemo(
     () => (priority ? buildImpactChain(graph, priority.blast) : null),
     [graph, priority],
+  );
+  const fixPreview = useMemo(
+    () => (finding ? buildFixPreview(finding, files) : null),
+    [finding, files],
   );
 
   if (!finding || !priority || !chain) {
@@ -222,6 +230,39 @@ export function RiskDetail() {
           )}
           <h3>修复建议</h3>
           <p>{finding.suggestion}</p>
+          {fixPreview && (
+            <div className="inbox-diff-card" aria-label="最小修改 Diff 预览">
+              <div className="inbox-diff-head">
+                <div>
+                  <span className="inbox-diff-kicker">确定性最小补丁预览</span>
+                  <strong>{fixPreview.title}</strong>
+                </div>
+                <div className="inbox-diff-actions">
+                  <CopyButton value={fixPreview.diff} label="复制 Diff" title="复制 Diff（包含本地源码上下文）" />
+                  <button className="btn tiny" type="button" title="保存保留原始行尾的补丁" onClick={() => {
+                    downloadBlob(safeFileName(finding.ruleId) + '.patch', new Blob([fixPreview.diff], { type: 'text/x-diff;charset=utf-8' }));
+                    notify('已生成补丁并请求下载', { tone: 'ok', key: 'download-patch' });
+                  }}>下载补丁</button>
+                </div>
+              </div>
+              <p className="inbox-diff-why">{fixPreview.rationale}</p>
+              <div className="inbox-diff-lines mono" tabIndex={0}>
+                {fixPreview.diff.slice(0, -1).split('\n').map((row, idx) => {
+                  const kind = idx < 3 || row.startsWith('\\ No newline') ? 'meta' : row.startsWith('-')
+                    ? 'del'
+                    : row.startsWith('+')
+                      ? 'add'
+                      : 'ctx';
+                  return (
+                    <div key={idx} className={`inbox-diff-row ${kind}`}>
+                      {row || ' '}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+          {!fixPreview && <p className="inbox-manual-note">此项需人工修复，可将证据与边界纳入契约。</p>}
           <details>
             <summary>复检条件</summary>
             <p>重新扫描同一项目，核对风险与冻结文件变化，并运行项目的构建和回归检查。</p>

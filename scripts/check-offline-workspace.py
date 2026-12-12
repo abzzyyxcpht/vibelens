@@ -43,7 +43,7 @@ def main():
             page.locator('.cmd-scopes').get_by_role('button',name='规则',exact=True).click()
             assert page.get_by_role('option').count() == 1
             page.keyboard.press('Escape')
-            page.locator('.sample-project').last.click()
+            page.locator('.sample-project', has_text='评论区').click()
             nav = page.get_by_role('navigation', name='工作区视图')
             nav.get_by_role('button', name='风险',exact=True).click()
             page.locator('.risk-master .checkbox').first.click()

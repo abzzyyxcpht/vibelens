@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { buildReleaseReview, type ReleaseCheckStatus } from '../../core/health/releaseReview';
+import { incompleteParse } from '../../core/health/parseCoverage';
 import type { FindingCategory } from '../../core/types';
 import { useAppStore } from '../../state/store';
 import '../../styles/delivery.css';
@@ -82,7 +83,7 @@ export function LaunchView() {
             </div>
           </div>
           <div className="release-reading">
-            <span>就绪分</span>
+            <span>{snapshot && incompleteParse(snapshot.parseCoverage, snapshot.files) ? '已检查范围分' : '就绪分'}</span>
             <b>{snapshot?.readiness ?? '—'}</b>
             <small>/ 100</small>
           </div>

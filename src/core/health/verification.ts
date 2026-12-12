@@ -14,6 +14,8 @@ export interface RepairVerificationInput {
   baselineFindingCount?: number;
   baselinePaths?: string[];
   currentFindings: Finding[];
+  /** Files with failed or recovered parses in the current scan. Legacy callers may omit this. */
+  incompleteParsePaths?: readonly string[];
   baselineFiles: SourceFile[];
   currentFiles: SourceFile[];
   frozen: FrozenBaseline[];
@@ -41,6 +43,7 @@ function isUnresolvedEvidence(state: EvidenceState): boolean {
 
 /** 保守比较修复前后证据；缺少扫描证据时不把条目的缺席当作成功。 */
 export function verifyRepair(input: RepairVerificationInput): RepairVerification {
+  const incompletePaths = new Set(input.incompleteParsePaths);
   const existingIds = new Set(input.baselineProjectFindingIds);
   const selectedIds = new Set(input.baselineFindings.map(finding => finding.id));
   const candidatesToTrack = input.currentFindings.filter(finding => !existingIds.has(finding.id) || selectedIds.has(finding.id));
@@ -92,7 +95,7 @@ export function verifyRepair(input: RepairVerificationInput): RepairVerification
     if (sameRuleAndFile) remainingIds.push(baseline.id);
     else if ((baseline.origin === 'supply' && isUnresolvedEvidence(input.supplyEvidence)) ||
       (baseline.origin === 'semantic' && isUnresolvedEvidence(input.semanticEvidence)) ||
-      (baseline.origin === 'static' && input.currentPreset !== input.baselinePreset)) {
+      (baseline.origin === 'static' && (input.currentPreset !== input.baselinePreset || incompletePaths.has(baseline.file)))) {
       pendingEvidenceIds.push(baseline.id);
     } else resolvedIds.push(baseline.id);
   }
@@ -116,6 +119,12 @@ export function verifyRepair(input: RepairVerificationInput): RepairVerification
   const reasons: string[] = [];
   let inconclusive = missingIdentities;
   if (missingIdentities) reasons.push('旧快照缺少契约外风险身份，无法确认新增项');
+  if (incompletePaths.size > 0) {
+    inconclusive = true;
+    const paths = [...incompletePaths].sort();
+    const sample = paths.slice(0, 3).join('、') + (paths.length > 3 ? ' 等' : '');
+    reasons.push(`本次扫描有 ${paths.length} 个文件未完整解析（${sample}），请排除解析告警后复扫，以核对风险变化`);
+  }
   if (input.baselinePreset !== input.currentPreset) {
     inconclusive = true;
     reasons.push(`规则集已从 ${input.baselinePreset} 变为 ${input.currentPreset}，需要按原规则集复扫`);

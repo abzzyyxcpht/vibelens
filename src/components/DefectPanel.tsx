@@ -436,7 +436,7 @@ export function DefectPanel({
         {semanticStatus === 'running' && semanticStage && (
           <div className="semantic-notice">深诊阶段 · {semanticStage}</div>
         )}
-        {projection && (
+        {!workspace && projection && (
           <div
             className="fix-projection"
             title="按当前健康分口径推算：清除已勾选缺陷后的预计就绪分，不写入快照"

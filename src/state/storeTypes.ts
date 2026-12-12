@@ -36,6 +36,9 @@ export type OverlayId =
   | 'source'
   | 'settings'
   | 'simulate'
+  | 'paste'
+  | 'paste-recheck'
+  | 'capsule'
   | 'shortcuts';
 export type SupplyStatus = 'idle' | 'loading' | 'ready' | 'offline';
 export type SemanticStatus = 'idle' | 'running' | 'done' | 'error';
@@ -69,6 +72,7 @@ export interface DesktopState {
 }
 
 export interface IngestOptions {
+  keepGuide?: boolean;
   selectPath?: string;
   tab?: DrawerTab;
   notes?: string[];
@@ -146,14 +150,15 @@ export interface AppData {
   theme: ThemeId;
 }
 
-/** 接入：样本、文件夹、ZIP、GitHub、拖拽。 */
+/** 接入：样本、文件夹、ZIP、GitHub、拖拽与单段代码快检。 */
 export interface IngestActions {
   loadSample(id: string, options?: IngestOptions): Promise<void>;
   ingestFolder(fileList: FileList | File[]): Promise<void>;
   ingestZip(file: File): Promise<void>;
   ingestGithubRepo(input: string): Promise<void>;
   ingestDrop(dataTransfer: DataTransfer): Promise<void>;
-  ingestRaw(descriptor: SourceDescriptor, rawFiles: RawFile[], stripRoot: boolean, options?: IngestOptions): Promise<void>;
+  ingestSnippet(filename: string, code: string, recheck?: boolean): Promise<void>;
+  ingestRaw(descriptor: SourceDescriptor, rawFiles: RawFile[], stripRoot: boolean, options?: IngestOptions): Promise<boolean>;
 }
 
 /** 桌面伴生：绑定、完整复检、监听与增量重解析。 */

@@ -33,7 +33,7 @@ createRoot(document.getElementById('root')!).render(
   </StrictMode>,
 );
 
-if (import.meta.env.PROD && 'serviceWorker' in navigator && !window.vibelens?.isDesktop) {
+if (import.meta.env.PROD && import.meta.env.MODE !== 'standalone' && 'serviceWorker' in navigator && !window.vibelens?.isDesktop) {
   window.addEventListener('load', () => {
     const swUrl = new URL('sw.js', window.location.href);
     navigator.serviceWorker.register(swUrl, { scope: './' }).catch(() => {

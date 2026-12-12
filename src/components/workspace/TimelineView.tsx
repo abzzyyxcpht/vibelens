@@ -1,5 +1,6 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { diffSnapshots, readHealthHistory } from '../../core/health/snapshot';
+import { describeParseCoverage, incompleteParse } from '../../core/health/parseCoverage';
 import {
   LAYER_LABEL,
   LAYER_ORDER,
@@ -58,6 +59,129 @@ function reviewRows(added: string[], removed: string[]): [string, string][] {
   ];
 }
 
+function shortLabel(iso: string) {
+  return new Date(iso).toLocaleString('zh-CN', {
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hour12: false,
+  });
+}
+
+/** 纯 SVG 光学演化折线图：标明纵轴 0–100、钴蓝就绪分曲线与阻断标记，点击节点可切换比对。 */
+function HealthTrendChart({
+  history,
+  selected,
+  onPick,
+}: {
+  history: HealthSnapshot[];
+  selected: number[];
+  onPick: (index: number) => void;
+}) {
+  const frame = useRef<HTMLDivElement>(null);
+  const [viewportWidth, setViewportWidth] = useState(360);
+  const hasTrend = history.length >= 2;
+  useEffect(() => {
+    const element = frame.current;
+    if (!element) return;
+    const observer = new ResizeObserver(() => setViewportWidth(element.clientWidth));
+    setViewportWidth(element.clientWidth);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [hasTrend]);
+  if (history.length < 2) return null;
+  const visible = history.slice(-12);
+  const offset = history.length - visible.length;
+  const width = Math.max(viewportWidth, visible.length * 64 + 38);
+  const height = 152;
+  const padL = 38;
+  const padR = 44;
+  const padT = 26;
+  const padB = 28;
+  const innerW = width - padL - padR;
+  const innerH = height - padT - padB;
+  const showBlockerInline = visible.length <= 6;
+
+  const points = visible.map((snap, idx) => {
+    const x = visible.length === 1 ? padL + innerW / 2 : padL + (idx / (visible.length - 1)) * innerW;
+    const y = padT + ((100 - Math.max(0, Math.min(100, snap.readiness))) / 100) * innerH;
+    return { snap, index: offset + idx, x, y };
+  });
+  const polyline = points.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ');
+  const baselineY = (padT + innerH).toFixed(1);
+  const areaPath =
+    `M ${points[0].x.toFixed(1)} ${baselineY} ` +
+    points.map((p) => `L ${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(' ') +
+    ` L ${points[points.length - 1].x.toFixed(1)} ${baselineY} Z`;
+
+  return (
+    <section className="trend-panel" aria-label="健康演化趋势图">
+      <div className="trend-head">
+        <span>最近 {visible.length} 条快照的就绪分</span>
+        <span className="trend-legend">红环表示有阻断。选择两个点对比。</span>
+      </div>
+      <div ref={frame} className="trend-viewport">
+      <svg className="trend-svg" width={width} height={height} viewBox={`0 0 ${width} ${height}`} role="group" aria-label="按扫描顺序排列的就绪分">
+        {[100, 50, 0].map((tick) => {
+          const y = padT + ((100 - tick) / 100) * innerH;
+          return (
+            <g key={tick}>
+              <line className="trend-grid" x1={padL} y1={y} x2={width - padR} y2={y} />
+              <text className="trend-axis" x={padL - 8} y={y + 3.5} textAnchor="end">
+                {tick}
+              </text>
+            </g>
+          );
+        })}
+        <path className="trend-area" d={areaPath} />
+        <polyline className="trend-line" fill="none" points={polyline} />
+        {points.map((point) => {
+          const isPicked = selected.includes(point.index);
+          return (
+            <g
+              key={point.snap.capturedAt + point.index}
+              className={`trend-node${isPicked ? ' active' : ''}`}
+              role="button"
+              tabIndex={0}
+              aria-pressed={isPicked}
+              aria-label={`${time(point.snap.capturedAt)}，就绪分 ${point.snap.readiness}，阻断 ${point.snap.blockers}`}
+              onClick={() => onPick(point.index)}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter' || event.key === ' ') {
+                  event.preventDefault();
+                  onPick(point.index);
+                }
+              }}
+            >
+              <title>{time(point.snap.capturedAt)} · {point.snap.blockers} 条阻断</title>
+              <rect fill="transparent" x={point.x - 24} y={0} width={48} height={height} />
+              <circle className="trend-focus-halo" cx={point.x} cy={point.y} r={10} />
+              <circle
+                className={point.snap.blockers > 0 ? 'trend-dot has-blocker' : 'trend-dot'}
+                cx={point.x}
+                cy={point.y}
+                r={isPicked ? 5.5 : 4}
+              />
+              <text className="trend-score" x={point.x} y={Math.max(13, point.y - 11)} textAnchor="middle">
+                {point.snap.readiness}
+                {showBlockerInline && (
+                  <tspan className={point.snap.blockers > 0 ? 'trend-b-bad' : 'trend-b-ok'}>
+                    {' · '}{point.snap.blockers}阻
+                  </tspan>
+                )}
+              </text>
+              <text className="trend-time" x={point.x} y={height - 6} textAnchor="middle">
+                {shortLabel(point.snap.capturedAt)}
+              </text>
+            </g>
+          );
+        })}
+      </svg>
+      </div>
+    </section>
+  );
+}
+
 function Comparison({ diff }: { diff: HealthDiff }) {
   const { current, previous } = diff;
   const severityRows = diff.severityChanges?.map(({ id, before, after }): [string, string] => [
@@ -76,6 +200,8 @@ function Comparison({ diff }: { diff: HealthDiff }) {
       <p>
         {time(previous.capturedAt)} 至 {time(current.capturedAt)}
       </p>
+      {(!previous.parseCoverage || !current.parseCoverage || incompleteParse(previous.parseCoverage, previous.files) || incompleteParse(current.parseCoverage, current.files)) &&
+        <p className="delivery-advisory">基线：{describeParseCoverage(previous.parseCoverage, previous.files)}。所选快照：{describeParseCoverage(current.parseCoverage, current.files)}。</p>}
       {previous.preset !== current.preset && (
         <p className="delivery-advisory">两次扫描的规则集不同，风险增减可能来自检查范围变化。</p>
       )}
@@ -234,9 +360,10 @@ export function TimelineView() {
                 .reverse()}
             </ol>
           </aside>
-          <section className="history-sheet" key={selected.join('-')}>
+          <section className="history-sheet">
+            <HealthTrendChart history={history} selected={selected} onPick={pick} />
             {comparison ? (
-              <Comparison diff={comparison} />
+              <Comparison key={selected.join('-')} diff={comparison} />
             ) : baseline ? (
               <>
                 <div className="history-caption">基线快照</div>
@@ -249,6 +376,7 @@ export function TimelineView() {
                     ? '已保存首次扫描。修复后重新接入同一项目，分析结果变化时会记录下一份快照。'
                     : '再选择一条扫描记录，即可查看两个版本之间的差异。'}
                 </p>
+                {(!baseline.parseCoverage || incompleteParse(baseline.parseCoverage, baseline.files)) && <p>{describeParseCoverage(baseline.parseCoverage, baseline.files)}。</p>}
                 <dl className="review-dimensions">
                   {(
                     [

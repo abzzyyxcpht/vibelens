@@ -34,7 +34,7 @@ export const LAYER_CODE: Record<LayerId, string> = {
   external: 'EXT',
 };
 
-export type SourceKind = 'sample' | 'folder' | 'zip' | 'github';
+export type SourceKind = 'sample' | 'folder' | 'zip' | 'github' | 'snippet';
 
 export interface SourceDescriptor {
   kind: SourceKind;
@@ -148,6 +148,8 @@ export interface ParsedFile {
   routes?: NetworkRoute[];
   hasJsx: boolean;
   parseError?: string;
+  /** 缺省为专用适配器正常返回；text-only 表示此类型使用通用文本规则。 */
+  parseStatus?: 'failed' | 'recovered' | 'text-only';
 }
 
 export interface ParsedProject {
@@ -581,7 +583,14 @@ export interface RulePackSpec {
 
 export type HealthDimension = 'security' | 'supply' | 'deploy' | 'architecture' | 'visual';
 
+export interface ParseCoverage {
+  unavailable: string[];
+  recovered: string[];
+  textOnly: number;
+}
+
 export interface HealthSnapshot {
+  parseCoverage?: ParseCoverage;
   key: string;
   /** 新历史的稳定项目索引；旧快照允许缺省。 */
   projectId?: string;
@@ -633,7 +642,7 @@ export interface HealthDiff {
   improved: boolean;
 }
 
-export type HealthVerdict = 'pass' | 'conditional' | 'revise' | 'block';
+export type HealthVerdict = 'pass' | 'conditional' | 'revise' | 'block' | 'incomplete';
 
 export interface PassportAxis {
   id: HealthDimension;
@@ -642,6 +651,7 @@ export interface PassportAxis {
 }
 
 export interface HealthPassport {
+  parseCoverage?: ParseCoverage;
   label: string;
   fingerprint: string;
   generatedAt: string;

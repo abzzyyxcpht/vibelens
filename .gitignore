@@ -1,6 +1,7 @@
 node_modules
 dist
 .DS_Store
+/debug.log
 *.local
 .env
 .env.*

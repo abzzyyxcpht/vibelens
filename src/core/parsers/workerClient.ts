@@ -13,7 +13,11 @@ const pending = new Map<string, PendingJob>();
 
 function ensureWorker(): Worker {
   if (worker) return worker;
-  worker = new Worker(new URL('./parser.worker.ts', import.meta.url), { type: 'module' });
+  // file:// pages have an opaque origin. Chromium can load the inline classic
+  // worker there, while a blob module worker fails before any parsing starts.
+  worker = import.meta.env?.MODE === 'standalone'
+    ? new Worker(new URL('./parser.worker.ts', import.meta.url))
+    : new Worker(new URL('./parser.worker.ts', import.meta.url), { type: 'module' });
   worker.addEventListener('message', (event: MessageEvent<ParseWorkerOutbound>) => {
     const message = event.data;
     if (!message) return;
@@ -56,6 +60,11 @@ export function parseFilesInWorker(
   return new Promise<ParsedProject>((resolve, reject) => {
     pending.set(jobId, { resolve, reject, onProgress });
     const request: ParseRequest = { type: 'parse', jobId, files };
-    target.postMessage(request);
+    try {
+      target.postMessage(request);
+    } catch (error) {
+      pending.delete(jobId);
+      reject(error instanceof Error ? error : new Error('无法发送解析任务'));
+    }
   });
 }

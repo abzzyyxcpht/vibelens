@@ -1,10 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useAppStore } from '../state/store';
-
-/** 导览版本号：内容升级后自动重新出现一次，避免旧访客看不到新闭环。 */
-export const GUIDE_STORAGE_KEY = 'vibelens.guide.v2';
-
-const DEMO_SAMPLE = 'xss-coupling-lab';
+import { DEMO_SAMPLE } from '../samples/manifest';
 const TOTAL_STEPS = 5;
 
 export function GuideOverlay() {
@@ -45,11 +41,6 @@ export function GuideOverlay() {
   }, [step, healthSnapshot, files.length, captureHealth]);
 
   const finish = () => {
-    try {
-      localStorage.setItem(GUIDE_STORAGE_KEY, 'done');
-    } catch {
-      // 隐私模式下 localStorage 不可用，不影响本次导览。
-    }
     setOverlay('none');
   };
 
@@ -74,19 +65,19 @@ export function GuideOverlay() {
       action: loading ? '解析中' : ready ? '下一步' : '载入演示样本',
       enabled: !loading,
       run: async () => {
-        if (!ready) await loadSample(DEMO_SAMPLE);
-        setStep(1);
+        if (!ready) await loadSample(DEMO_SAMPLE, { keepGuide: true });
+        if (useAppStore.getState().phase === 'ready') setStep(1);
       },
     },
     {
       title: '锚定：缺陷锁到文件、行号与 CWE',
       body: target
         ? `${target.ruleId} · ${target.cwe} · ${target.file}:${target.line} ${target.title}。点击后画布进入 X 光聚焦。`
-        : '先载入样本，才能锚定第一条阻断缺陷。',
-      action: target ? '在画布中定位' : '请先载入样本',
-      enabled: target !== null,
+        : '当前项目没有阻断项，可继续查看健康快照。',
+      action: target ? '在画布中定位' : '查看健康快照',
+      enabled: ready,
       run: () => {
-        if (!target) return;
+        if (!target) { setStep(4); return; }
         setView('architecture');
         focusFinding(target.id);
         setStep(2);
@@ -97,7 +88,7 @@ export function GuideOverlay() {
       body: blast
         ? `影响 ${blast.metrics.affectedFiles} 个文件 / ${blast.metrics.affectedLoc} 行；跨层边 ${blast.metrics.crossLayerEdges} 条；${blast.surgicalTargets.length} 个手术靶点，${blast.frozenWhitelist.length} 个冻结文件。`
         : '选中缺陷后，实时计算上下游波及面与冻结白名单。',
-      action: '勾选 3 条阻断',
+      action: `勾选 ${topBlockers.length} 条阻断`,
       enabled: blast !== null && topBlockers.length > 0,
       run: () => {
         setChecked(

@@ -383,3 +383,111 @@
   background: var(--hover);
 }
 .inbox-ai { color: var(--info); font-size: var(--fs-11); font-weight: var(--w-semibold); }
+
+.inbox-head-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2);
+}
+.inbox-diff-card {
+  display: grid;
+  gap: var(--sp-2);
+  margin-top: var(--sp-2);
+  padding: var(--sp-3);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-3);
+  background: var(--panel);
+  color: var(--ink);
+}
+.inbox-diff-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2);
+}
+.inbox-diff-head > div {
+  display: grid;
+  gap: 2px;
+}
+.inbox-diff-head > .inbox-diff-actions {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+}
+.inbox-diff-kicker {
+  font-size: var(--fs-11);
+  font-weight: var(--w-semibold);
+  color: var(--copper-ink);
+  background: var(--panel);
+}
+.inbox-diff-head strong {
+  font-size: var(--fs-13);
+  color: var(--ink);
+  background: var(--panel);
+}
+.inbox-diff-why {
+  margin: 0;
+  font-size: var(--fs-12);
+  color: var(--ink-2);
+  background: var(--panel);
+}
+.inbox-diff-lines {
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--r-2);
+  background: var(--panel-raised);
+  font-size: var(--fs-11);
+  line-height: 1.65;
+}
+.inbox-diff-row {
+  padding: 1px var(--sp-3);
+  white-space: pre;
+  color: var(--ink-2);
+  background: var(--panel-raised);
+}
+.inbox-diff-row.meta {
+  color: var(--ink-3);
+  background: var(--panel-sunk);
+}
+.inbox-diff-row.del {
+  color: var(--seal-block);
+  background: var(--seal-block-soft);
+}
+.inbox-diff-row.add {
+  color: var(--seal-ok);
+  background: var(--seal-ok-soft);
+}
+.inbox-projection {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2) var(--sp-4);
+  padding: var(--sp-2) clamp(16px, 3vw, 52px);
+  border-bottom: 1px solid var(--line);
+  background: var(--info-soft);
+  color: var(--ink);
+  font-size: var(--fs-11);
+}
+.inbox-projection-body {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2);
+  color: var(--ink);
+  background: var(--info-soft);
+}
+.inbox-projection-tag {
+  padding: 1px 6px;
+  border: 1px solid var(--info);
+  border-radius: 3px;
+  background: var(--panel-raised);
+  color: var(--info);
+  font-size: var(--fs-10);
+  font-weight: var(--w-semibold);
+}

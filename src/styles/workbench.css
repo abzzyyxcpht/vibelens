@@ -411,7 +411,7 @@
 
 .layer-head-count {
   font-family: var(--mono);
-  font-size: 10.5px;
+  font-size: var(--fs-10);
   font-weight: 500;
   fill: var(--scope-ink-3);
 }

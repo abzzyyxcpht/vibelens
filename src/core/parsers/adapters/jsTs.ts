@@ -226,6 +226,7 @@ export function parseJsTs(file: SourceFile): ParsedFile {
       comments: [],
       endpoints: [],
       hasJsx: false,
+      parseStatus: 'failed',
       parseError: error instanceof Error ? error.message : '解析失败',
     };
   }
@@ -516,6 +517,7 @@ export function parseJsTs(file: SourceFile): ParsedFile {
     comments,
     endpoints,
     hasJsx,
+    ...(parseError ? { parseStatus: 'recovered' as const } : {}),
     parseError,
   };
 }

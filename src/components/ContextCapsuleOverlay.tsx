@@ -1,0 +1,235 @@
+import { useMemo, useState } from 'react';
+import { compileContextCapsule } from '../core/compiler/contextCapsule';
+import { downloadText } from '../core/ingest/download';
+import { formatNumber } from '../core/utils/hash';
+import { basename } from '../core/utils/path';
+import { copyWithFeedback } from '../lib/clipboard';
+import { safeFileName } from '../lib/export';
+import { useAppStore } from '../state/store';
+import { notify } from '../state/toast';
+import { Icon } from './icons';
+import { OverlayShell } from './OverlayShell';
+
+/** TRAE 上下文手术包工作台：零缺陷时亦可为任意文件生成精简上下文与只读护栏，量化 Token 压缩率。 */
+export function ContextCapsuleOverlay() {
+  const source = useAppStore((state) => state.source);
+  const files = useAppStore((state) => state.files);
+  const parsed = useAppStore((state) => state.parsed);
+  const graph = useAppStore((state) => state.graph);
+  const findings = useAppStore((state) => state.findings);
+  const dependencies = useAppStore((state) => state.dependencies);
+  const selectedPath = useAppStore((state) => state.selectedPath);
+  const sourceFile = useAppStore((state) => state.sourcePathOverride);
+  const setOverlay = useAppStore((state) => state.setOverlay);
+
+  const orderedFiles = useMemo(() => {
+    const nodeByPath = new Map(
+      graph.nodes.filter((node) => node.kind === 'file').map((node) => [node.path, node]),
+    );
+    const riskCount = new Map<string, number>();
+    for (const finding of findings) {
+      riskCount.set(finding.file, (riskCount.get(finding.file) ?? 0) + 1);
+    }
+    return [...files].sort((a, b) => {
+      const aRisk = riskCount.get(a.path) ?? 0;
+      const bRisk = riskCount.get(b.path) ?? 0;
+      if (aRisk !== bRisk) return bRisk - aRisk;
+      const aNode = nodeByPath.get(a.path);
+      const bNode = nodeByPath.get(b.path);
+      const aDeg = (aNode?.fanIn ?? 0) + (aNode?.fanOut ?? 0);
+      const bDeg = (bNode?.fanIn ?? 0) + (bNode?.fanOut ?? 0);
+      if (aDeg !== bDeg) return bDeg - aDeg;
+      return a.path.localeCompare(b.path);
+    });
+  }, [files, graph.nodes, findings]);
+
+  const initialPath = useMemo(() => {
+    if (selectedPath && files.some((item) => item.path === selectedPath)) return selectedPath;
+    if (sourceFile && files.some((item) => item.path === sourceFile)) return sourceFile;
+    return orderedFiles[0]?.path ?? '';
+  }, [selectedPath, sourceFile, files, orderedFiles]);
+
+  const [targetPath, setTargetPath] = useState(initialPath);
+  const [includeSource, setIncludeSource] = useState(true);
+  const [includeCallers, setIncludeCallers] = useState(true);
+  const [includeCallees, setIncludeCallees] = useState(true);
+  const [includeGuard, setIncludeGuard] = useState(true);
+
+  const activePath = files.some((item) => item.path === targetPath) ? targetPath : initialPath;
+
+  const capsule = useMemo(() => {
+    if (!activePath) return null;
+    return compileContextCapsule({
+      projectLabel: source?.label ?? '未命名项目',
+      targetPath: activePath,
+      files,
+      parsed,
+      graph,
+      findings,
+      dependencies,
+      options: {
+        includeSource,
+        includeCallers,
+        includeCallees,
+        includeGuard,
+      },
+    });
+  }, [
+    activePath,
+    source?.label,
+    files,
+    parsed,
+    graph,
+    findings,
+    dependencies,
+    includeSource,
+    includeCallers,
+    includeCallees,
+    includeGuard,
+  ]);
+
+  const ratioPercent = capsule && capsule.fullRepoTokens > 0
+    ? Math.max(2, Math.min(100, Math.round((capsule.capsuleTokens / capsule.fullRepoTokens) * 100)))
+    : 100;
+
+  const copyCapsule = () => {
+    if (!capsule) return;
+    void copyWithFeedback(
+      capsule.markdown,
+      `已复制 ${basename(capsule.targetPath)} 的 TRAE 上下文包（约 ${formatNumber(capsule.capsuleTokens)} tokens）`,
+    );
+  };
+
+  const downloadCapsule = () => {
+    if (!capsule) return;
+    downloadText(`${safeFileName(basename(capsule.targetPath))}-trae-context.md`, capsule.markdown);
+    notify('已导出 TRAE 上下文手术包 Markdown', { key: 'capsule-md', tone: 'ok' });
+  };
+
+  return (
+    <OverlayShell
+      title="TRAE 上下文手术包"
+      caption="按真实 AST 切片与冲击波只读边界生成最小上下文，无缺陷模块也能直接交付 TRAE 精准开发或重构。"
+      wide
+      onClose={() => setOverlay('none')}
+    >
+      {!capsule ? (
+        <p className="capsule-empty">当前工作区尚无已解析文件，请先接入项目或内置样本。</p>
+      ) : (
+        <div className="capsule-workbench">
+          <section className="capsule-budget" aria-label="上下文 Token 压缩统计">
+            <div className="capsule-budget-head">
+              <span>
+                全仓估算 <b className="mono">{formatNumber(capsule.fullRepoTokens)}</b> tok → 手术包{' '}
+                <b className="mono">{formatNumber(capsule.capsuleTokens)}</b> tok
+              </span>
+              <strong className="capsule-saved mono">
+                压缩 {capsule.savedPercent}%（省去 {formatNumber(capsule.savedTokens)} tok）
+              </strong>
+            </div>
+            <div className="capsule-bar" aria-hidden="true">
+              <i style={{ width: `${ratioPercent}%` }} />
+            </div>
+            <p className="capsule-bar-legend">
+              钴蓝条：手术包上下文占比（{ratioPercent}%）· 浅底：已剔除的无关代码 · 估算按中英字符比例确定性计算
+            </p>
+          </section>
+
+          <div className="capsule-grid">
+            <aside className="capsule-controls" aria-label="切片参数">
+              <label className="capsule-field">
+                <span>目标文件</span>
+                <select
+                  className="category-select"
+                  aria-label="选择目标文件"
+                  value={activePath}
+                  onChange={(event) => setTargetPath(event.target.value)}
+                >
+                  {orderedFiles.map((file) => (
+                    <option key={file.path} value={file.path}>
+                      {file.path}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              <fieldset className="capsule-toggles">
+                <legend>切片组成</legend>
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={includeSource}
+                    onChange={(event) => setIncludeSource(event.target.checked)}
+                  />
+                  <span>目标文件带行号源码</span>
+                </label>
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={includeCallers}
+                    onChange={(event) => setIncludeCallers(event.target.checked)}
+                  />
+                  <span>上游调用契约（{capsule.callers.length} 文件）</span>
+                </label>
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={includeCallees}
+                    onChange={(event) => setIncludeCallees(event.target.checked)}
+                  />
+                  <span>下游导出骨架（{capsule.callees.length} 文件）</span>
+                </label>
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={includeGuard}
+                    onChange={(event) => setIncludeGuard(event.target.checked)}
+                  />
+                  <span>只读冻结护栏（{capsule.frozenPaths.length} 文件）</span>
+                </label>
+              </fieldset>
+
+              <dl className="capsule-facts">
+                <div>
+                  <dt>上游调用方</dt>
+                  <dd className="mono">{capsule.callers.length} 个文件</dd>
+                </div>
+                <div>
+                  <dt>下游接口</dt>
+                  <dd className="mono">{capsule.callees.length} 个文件</dd>
+                </div>
+                <div>
+                  <dt>冻结护栏</dt>
+                  <dd className="mono">{capsule.frozenPaths.length} 个只读</dd>
+                </div>
+                <div>
+                  <dt>静态风险</dt>
+                  <dd className="mono">{capsule.targetFindings.length} 条记录</dd>
+                </div>
+              </dl>
+
+              <div className="capsule-actions">
+                <button type="button" className="btn primary" onClick={copyCapsule}>
+                  <Icon name="file" size={14} />
+                  复制给 TRAE
+                </button>
+                <button type="button" className="btn" onClick={downloadCapsule}>
+                  <Icon name="download" size={14} />
+                  下载 .md
+                </button>
+              </div>
+            </aside>
+
+            <div className="capsule-preview-wrap">
+              <div className="capsule-preview-head">
+                <span className="mono">{basename(capsule.targetPath)}-trae-context.md</span>
+                <span className="mono">{capsule.markdown.split('\n').length} 行</span>
+              </div>
+              <pre className="capsule-preview mono">{capsule.markdown}</pre>
+            </div>
+          </div>
+        </div>
+      )}
+    </OverlayShell>
+  );
+}

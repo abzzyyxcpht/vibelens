@@ -21,6 +21,7 @@ function timeoutSignal(parent: AbortSignal | undefined, timeoutMs: number): Abor
 }
 
 export async function checkDeepAuditAvailability(signal?: AbortSignal): Promise<DeepAuditAvailability> {
+  if (import.meta.env?.MODE === 'standalone') return { enabled: false };
   try {
     const response = await fetch(proxyUrl(), {
       method: 'GET',

@@ -22,12 +22,13 @@ export function parseProjectSync(
     const adapter = adapters.find((candidate) => candidate.supports(file)) ?? genericAdapter;
     try {
       const parsed = adapter.parse(file);
+      if (adapter === genericAdapter) parsed.parseStatus = 'text-only';
       if (parsed.parseError) errors.push(`${file.path}: ${parsed.parseError}`);
       parsedFiles.push(parsed);
     } catch (error) {
       const message = error instanceof Error ? error.message : '未知解析错误';
       errors.push(`${file.path}: ${message}`);
-      parsedFiles.push(fallbackParse(file));
+      parsedFiles.push({ ...fallbackParse(file), parseStatus: 'failed', parseError: message });
     }
     if (onProgress && (index % 25 === 0 || index === files.length - 1)) {
       onProgress(index + 1, files.length);

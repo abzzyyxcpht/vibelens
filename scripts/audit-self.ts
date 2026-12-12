@@ -2,6 +2,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { analyzeSync } from '../src/core/analyze';
 import { computeHealthSnapshot } from '../src/core/health/metrics';
+import { collectParseCoverage } from '../src/core/health/parseCoverage';
 import { normalizeFileSet } from '../src/core/ingest/fileFilter';
 import type { Finding, Severity } from '../src/core/types';
 
@@ -122,6 +123,7 @@ function main(): void {
   }
 
   const snapshot = computeHealthSnapshot({
+    parseCoverage: collectParseCoverage(normalized.files, analysis.parsedFiles),
     label: '码镜 VibeLens（自检）',
     files: normalized.files,
     graph: analysis.graph,
@@ -194,9 +196,9 @@ function main(): void {
   }
 
   const blockers = severityCount(findings, 'blocker');
-  const gate = blockers === 0 && snapshot.readiness >= 95;
+  const gate = blockers === 0 && snapshot.readiness >= 95 && analysis.parseErrors.length === 0;
   console.log('\n============================================================');
-  console.log(`GATE       blockers=${blockers}（要求 0） readiness=${snapshot.readiness}（要求 ≥95）`);
+  console.log(`GATE       blockers=${blockers}（要求 0） readiness=${snapshot.readiness}（要求 ≥95） parseErrors=${analysis.parseErrors.length}（要求 0）`);
   console.log(gate ? 'SELF-AUDIT: PASS' : 'SELF-AUDIT: FAIL');
   console.log('============================================================');
   if (!gate) process.exitCode = 1;

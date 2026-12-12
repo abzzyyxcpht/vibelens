@@ -25,3 +25,5 @@ jobs:
         run: npm run audit:self
       - name: Production bundle build
         run: npm run build
+      - name: Standalone offline HTML build
+        run: npm run build:standalone

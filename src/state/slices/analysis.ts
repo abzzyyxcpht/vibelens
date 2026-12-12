@@ -6,6 +6,7 @@ import {
 } from '../../core/deepAudit/client';
 import { buildDeepAuditSlice } from '../../core/deepAudit/slice';
 import { appendHealthHistory, diffSnapshots, readHealthSnapshot, writeHealthSnapshot } from '../../core/health/snapshot';
+import { collectParseCoverage } from '../../core/health/parseCoverage';
 import { writeRepairSession } from '../../core/health/repairStore';
 import { verifyRepair, type EvidenceState } from '../../core/health/verification';
 import { buildSupplyFindings } from '../../core/supply/findings';
@@ -41,12 +42,14 @@ function verifySession(state: AppState, session: RepairSession, snapshot: Health
     : state.semanticStatus === 'done'
       ? 'done'
       : 'pending';
+  const coverage = snapshot.parseCoverage ?? collectParseCoverage(state.files, state.parsed);
   const verification = verifyRepair({
     baselineFindings: session.baselineFindings,
     baselineProjectFindingIds: session.baseline.findingIds,
     baselineFindingCount: session.baseline.findings,
     baselinePaths: session.baseline.filePaths,
     currentFindings: state.findings.filter((finding) => finding.origin !== 'semantic' || needsSemantic),
+    incompleteParsePaths: [...coverage.unavailable, ...coverage.recovered],
     baselineFiles: [],
     currentFiles: state.files,
     frozen: [...session.frozen, ...(session.otherReadOnly ?? [])],

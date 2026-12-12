@@ -95,6 +95,15 @@ export function CommandPalette({ onClose }: { onClose(): void }) {
       );
       add('passport', '操作', '上线健康护照', '查看与导出报告', 'award', () => state.setOverlay('passport'));
       add(
+        'context-capsule',
+        '操作',
+        '生成 TRAE 上下文手术包',
+        '按 AST 切片与只读护栏压缩模块上下文并估算 Token',
+        'layers',
+        () => state.setOverlay('capsule'),
+        'trae context capsule token prompt slice',
+      );
+      add(
         'export-onboarding',
         '操作',
         '导出架构导读 ARCHITECTURE.md',
@@ -133,6 +142,15 @@ export function CommandPalette({ onClose }: { onClose(): void }) {
       if (source)
         add('project', '项目', source.label, '当前项目 · 打开总览', 'box', () => state.setView('overview'));
     }
+    add(
+      'paste-snippet',
+      '操作',
+      '粘贴代码片段快检',
+      '直接粘贴 JS / TS / Python / Go 代码分析',
+      'file',
+      () => state.setOverlay('paste'),
+      'paste snippet quick code',
+    );
     add(
       'settings',
       '操作',
@@ -179,10 +197,11 @@ export function CommandPalette({ onClose }: { onClose(): void }) {
         'recent-' + item.projectId,
         '项目',
         item.label,
-        target ? '重新读取此版本的公开仓库' : '重新选择本地项目',
+        target ? '重新读取此版本的公开仓库' : item.kind === 'snippet' ? '重新粘贴本地片段' : '重新选择本地项目',
         'timeline',
         () => {
           if (target) void state.ingestGithubRepo(target);
+          else if (item.kind === 'snippet') state.setOverlay('paste');
           else if (item.kind === 'folder' && window.vibelens?.isDesktop) void state.bindDesktopProject();
           else
             document

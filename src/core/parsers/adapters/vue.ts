@@ -159,6 +159,9 @@ export function parseVue(file: SourceFile): ParsedFile {
     css: dedupeDeclarations(styleParsed.css ?? []),
     endpoints: scriptParsed.endpoints,
     hasJsx: templates.length > 0 || scriptParsed.hasJsx,
-    parseError: scriptParsed.parseError,
+    ...(scriptParsed.parseError ? {
+      parseStatus: templates.length || styles.length ? 'recovered' as const : scriptParsed.parseStatus,
+      parseError: `script：${scriptParsed.parseError}`,
+    } : {}),
   };
 }

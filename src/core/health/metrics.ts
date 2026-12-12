@@ -8,11 +8,13 @@ import type {
   HealthSnapshot,
   HealthVerdict,
   PassportAxis,
+  ParseCoverage,
   SourceFile,
 } from '../types';
 import { clamp } from '../utils/hash';
 import { snapshotKey } from './key';
 import { stableFindingFingerprint } from './verification';
+import { describeParseCoverage, incompleteParse } from './parseCoverage';
 
 export const HEALTH_DIMENSION_LABEL: Record<HealthDimension, string> = {
   security: '安全',
@@ -46,6 +48,7 @@ const CATEGORY_BY_DIMENSION: Record<'security' | 'deploy' | 'visual', FindingCat
 };
 
 export interface HealthInput {
+  parseCoverage?: ParseCoverage;
   label: string;
   files: SourceFile[];
   graph: ArchitectureGraph;
@@ -187,6 +190,7 @@ export function computeHealthSnapshot(input: HealthInput): HealthSnapshot {
 
   return {
     key: snapshotKey(input.files),
+    parseCoverage: input.parseCoverage,
     projectId: input.projectId,
     historyAliases: input.historyAliases ? [...new Set(input.historyAliases)].sort() : undefined,
     filePaths: input.files.map((file) => file.path).sort(),
@@ -229,6 +233,7 @@ export function verdictOf(readiness: number, blockers: number): HealthVerdict {
 }
 
 const VERDICT_LABEL: Record<HealthVerdict, string> = {
+  incomplete: '检查范围不完整',
   pass: '可上线',
   conditional: '有条件放行',
   revise: '建议修复后再上线',
@@ -236,6 +241,7 @@ const VERDICT_LABEL: Record<HealthVerdict, string> = {
 };
 
 const SEAL_LABEL: Record<HealthVerdict, string> = {
+  incomplete: 'PARTIAL',
   pass: 'PASS',
   conditional: 'CONDITIONAL',
   revise: 'REVISE',
@@ -248,9 +254,11 @@ export function buildHealthPassport(snapshot: HealthSnapshot): HealthPassport {
     label: HEALTH_DIMENSION_LABEL[id],
     value: snapshot.dimensions[id],
   }));
-  const verdict = verdictOf(snapshot.readiness, snapshot.blockers);
+  const partial = incompleteParse(snapshot.parseCoverage, snapshot.files);
+  const verdict = partial ? 'incomplete' : verdictOf(snapshot.readiness, snapshot.blockers);
 
   const resolutions: string[] = [];
+  if (partial) resolutions.push(snapshot.parseCoverage?.textOnly === snapshot.files ? '补充支持结构解析的源码后复检' : '修正解析告警后重新扫描');
   if (snapshot.blockers > 0) resolutions.push(`清零 ${snapshot.blockers} 项阻断缺陷`);
   if (snapshot.riskyPackages.length > 0) {
     resolutions.push(`移除或升级 ${snapshot.riskyPackages.length} 个高风险依赖`);
@@ -260,19 +268,25 @@ export function buildHealthPassport(snapshot: HealthSnapshot): HealthPassport {
   if (snapshot.warnings > 0) resolutions.push(`收敛 ${snapshot.warnings} 项警示`);
   if (resolutions.length === 0) {
     resolutions.push(
-      snapshot.riskyPackages.length === 0 && snapshot.packages > 0
+      snapshot.supplyDegraded && snapshot.packages > 0
+        ? '供应链核验降级，请联网补齐依赖证据'
+        : snapshot.riskyPackages.length === 0 && snapshot.packages > 0
         ? '供应链已完成核验，保持当前结构'
         : '维持当前结构，按契约执行增量修改',
     );
   }
 
   let headline: string;
-  if (snapshot.blockers > 0) {
+  if (partial) {
+    headline = describeParseCoverage(snapshot.parseCoverage, snapshot.files);
+  } else if (snapshot.blockers > 0) {
     headline = `${snapshot.blockers} 项阻断缺陷需要清零后发布`;
   } else if (snapshot.warnings > 0) {
     headline = `${snapshot.warnings} 项警示建议在发布前处理`;
   } else if (snapshot.files === 0) {
     headline = '尚未接入源码';
+  } else if (!snapshot.parseCoverage) {
+    headline = '历史快照未记录解析范围，可重新扫描补齐证据';
   } else {
     headline = `${snapshot.files} 个文件完成端侧审计，未发现阻断级问题`;
   }
@@ -283,6 +297,7 @@ export function buildHealthPassport(snapshot: HealthSnapshot): HealthPassport {
     generatedAt: snapshot.capturedAt,
     readiness: snapshot.readiness,
     verdict,
+    parseCoverage: snapshot.parseCoverage,
     verdictLabel: VERDICT_LABEL[verdict],
     sealLabel: SEAL_LABEL[verdict],
     axes,

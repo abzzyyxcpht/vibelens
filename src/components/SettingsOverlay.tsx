@@ -61,7 +61,7 @@ export function SettingsOverlay() {
   const [codeSize, setCodeSize] = useState<CodeSize>(() =>
     readSetting<CodeSize>(CODE_SIZE_KEY, '13', ['12', '13', '14']),
   );
-  const [version, setVersion] = useState<string>('0.2.0');
+  const [version, setVersion] = useState<string>('0.2.1');
 
   useEffect(() => {
     document.documentElement.dataset.density = density;

@@ -125,7 +125,7 @@
 
 .brand-sub {
   font-family: var(--mono);
-  font-size: 10px;
+  font-size: var(--fs-10);
   font-weight: 500;
   letter-spacing: 0.12em;
   line-height: 1.2;
@@ -1494,4 +1494,38 @@ kbd {
   font-family: var(--mono);
   font-size: var(--fs-10);
   color: var(--ink-3);
+}
+
+.rail-badge {
+  display: none;
+}
+@media (min-width: 1240px) {
+  .workspace-view {
+    --rail-w: 158px;
+  }
+  .workspace-rail .rail-item {
+    padding: 6px 10px;
+  }
+  .rail-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    margin-left: auto;
+    min-width: 20px;
+    height: 18px;
+    padding: 0 5px;
+    border-radius: 3px;
+    font-size: var(--fs-10);
+    font-weight: var(--w-semibold);
+  }
+  .rail-badge.blocker {
+    background: var(--seal-block-soft);
+    color: var(--seal-block);
+    border: 1px solid var(--seal-block);
+  }
+  .rail-badge.accent {
+    background: var(--indigo-soft);
+    color: var(--indigo);
+    border: 1px solid var(--indigo);
+  }
 }

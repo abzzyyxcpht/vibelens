@@ -1,6 +1,8 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { selectMeasuredPriorities } from '../../state/findingPriorities';
 import { recommendCycleBreaks } from '../../core/graph/cycleBreak';
+import { computeStackComposition } from '../../core/health/composition';
+import { collectParseCoverage, describeParseCoverage, incompleteParse } from '../../core/health/parseCoverage';
 import { buildOnboardingBrief, renderOnboardingMarkdown } from '../../core/health/onboarding';
 import {
   buildHealthPassport,
@@ -19,6 +21,7 @@ import { useAppStore } from '../../state/store';
 import { notify } from '../../state/toast';
 import { Icon } from '../icons';
 import { SeverityChip } from '../SeverityChip';
+import { CouplingQuadrant } from './CouplingQuadrant';
 import '../../styles/overview-brief.css';
 
 /** 风险分布里每层最多画多少个文件方块；超过就改用比例条。 */
@@ -56,7 +59,7 @@ function HealthIris({ snapshot, pendingDim }: { snapshot: HealthSnapshot | null;
         </g>;
       })}
     </svg>
-    <div><strong>{snapshot?.readiness ?? '—'}</strong><span>就绪分 / 100</span></div>
+    <div><strong>{snapshot?.readiness ?? '—'}</strong><span>{snapshot && incompleteParse(snapshot.parseCoverage, snapshot.files) ? '范围分 / 100' : '就绪分 / 100'}</span></div>
   </div>;
 }
 
@@ -84,6 +87,8 @@ export function OverviewView() {
   const dependencies = useAppStore((state) => state.dependencies);
   const rulePreset = useAppStore((state) => state.rulePreset);
   const priorities = selectMeasuredPriorities(findings, graph, files);
+  const coverage = useMemo(() => collectParseCoverage(files, parsed), [files, parsed]);
+  const partial = incompleteParse(coverage, files.length);
 
   // 健康快照要等异步的供应链核验之后才落盘。等待期间先用端侧已有的结果给出明确标注的预览，
   // 不写入快照、不进历史；供应链那一维标为「核验中」，不画出一个看起来有效的分值。
@@ -94,11 +99,12 @@ export function OverviewView() {
       files,
       graph,
       findings,
+      parseCoverage: coverage,
       dependencies,
       supplyDegraded: false,
       preset: rulePreset,
     });
-  }, [healthSnapshot, files.length, source?.label, files, graph, findings, dependencies, rulePreset]);
+  }, [healthSnapshot, source?.label, files, graph, findings, coverage, dependencies, rulePreset]);
   const shown = healthSnapshot ?? preview;
   // 仅当项目确实声明了依赖且核验还在进行时，供应链一维才算未定。
   const supplyPending = healthSnapshot === null && supplyStatus === 'loading' && dependencies.length > 0;
@@ -135,6 +141,8 @@ export function OverviewView() {
 
   const blockers = priorities.filter(({ finding }) => finding.severity === 'blocker').length;
   const warnings = priorities.filter(({ finding }) => finding.severity === 'warning').length;
+  const [layerView, setLayerView] = useState<'squares' | 'quadrant'>('squares');
+  const stackComposition = useMemo(() => computeStackComposition(files), [files]);
   const topCycleBreak = useMemo(() => recommendCycleBreaks(graph)[0] ?? null, [graph]);
   const onboarding = useMemo(
     () =>
@@ -175,12 +183,51 @@ export function OverviewView() {
         </div>
       </header>
 
+      {stackComposition.length > 0 && (
+        <section className="brief-stack" aria-label="代码技术栈构成">
+          <div className="brief-stack-bar" aria-hidden="true">
+            {stackComposition.map((slice) => (
+              <i
+                key={slice.id}
+                className={`tone-${slice.tone}`}
+                style={{ flexGrow: slice.loc }}
+                title={`${slice.label}：${slice.percent}%（${slice.files} 文件 / ${formatNumber(slice.loc)} 行）`}
+              />
+            ))}
+          </div>
+          <ul className="brief-stack-legend">
+            {stackComposition.slice(0, 5).map((slice) => (
+              <li key={slice.id}>
+                <i className={`tone-${slice.tone}`} aria-hidden="true" />
+                <span>{slice.label}</span>
+                <b className="mono">{slice.percent}%</b>
+                <small className="mono">
+                  {slice.files} 文件 · {formatNumber(slice.loc)} 行
+                </small>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {partial && <section className="brief-coverage" aria-label="解析覆盖情况">
+        <h2>检查范围不完整</h2>
+        <p>{describeParseCoverage(coverage, files.length)}。当前分数仅反映已执行的规则检查。</p>
+        {(coverage.unavailable.length > 0 || coverage.recovered.length > 0) && <details>
+          <summary>查看文件与解析原因</summary>
+          <ul>{[...coverage.unavailable, ...coverage.recovered].map(path => {
+            const file = parsed.find(item => item.path === path);
+            return <li key={path}><button className="text-btn" onClick={() => openSource(path)}>{path}</button>
+              <span>{file?.parseStatus === 'recovered' ? '部分结构可用' : '结构解析失败'} · {file?.parseError ?? '解析器未返回此文件'}</span></li>;
+          })}</ul>
+        </details>}
+      </section>}
       <div className="brief-spread">
         <section className="brief-health" aria-label="项目健康">
           <div className="brief-health-main">
             <HealthIris snapshot={shown} pendingDim={supplyPending ? 'supply' : null} />
             <div className="brief-verdict">
-              <p>发布就绪度{healthSnapshot === null && shown && <span className="brief-preview-tag">端侧预览</span>}</p>
+              <p>{partial ? '已检查范围的规则评分' : '发布就绪度'}{healthSnapshot === null && shown && <span className="brief-preview-tag">端侧预览</span>}</p>
               <h2>{passport?.verdictLabel ?? '等待分析结果'}</h2>
               <span>
                 {shown
@@ -219,7 +266,7 @@ export function OverviewView() {
               <ul>{lead.reasons.map((reason) => <li key={reason.label}><b>{reason.label}</b> {reason.evidence}<span>{reason.points > 0 ? '+' : ''}{reason.points}</span></li>)}</ul>
             </details>
           </> : <>
-            <h3>当前规则未发现风险</h3><p>在发射台查看各项上线检查的真实证据。</p>
+            <h3>{partial ? '已检查范围内未命中规则' : '当前规则未发现风险'}</h3><p>在发射台查看各项上线检查的真实证据。</p>
             <button className="btn primary" type="button" onClick={() => setView('launch')}>检查上线条件 <Icon name="arrowRight" size={14}/></button>
           </>}
         </section>
@@ -240,28 +287,64 @@ export function OverviewView() {
           </details>
         </section>
         <section className="brief-layers">
-          <header className="brief-section-head"><h2>风险分布</h2><button className="text-btn" type="button" onClick={() => setView('architecture')}>架构探索 <Icon name="arrowRight" size={14}/></button></header>
-          <div className="brief-layer-labels"><span>架构层</span><span>每个方块是一个文件，颜色是它最严重的风险</span></div>
-          {layers.map(({ layer, risks, firstFile, squares, total, riskyFiles }) => <button className="brief-layer" key={layer} type="button"
-            disabled={!risks.length && !firstFile}
-            title={`${LAYER_LABEL[layer]}：${risks.length} 条风险，分布在 ${riskyFiles} 个文件（共 ${total} 个文件）${risks.length ? `。点击定位：${risks[0].finding.file}` : ''}`}
-            onClick={() => {
-              if (risks.length) openFinding(risks[0].finding.id, 'architecture');
-              else if (firstFile) { focusNode(firstFile); setView('architecture'); }
-            }}>
-            <span>{LAYER_LABEL[layer]}</span>
-            {total <= MAX_SQUARES
-              ? <span className={`brief-squares${total > 24 ? ' dense' : ''}`} aria-hidden="true">
-                  {squares.map((square) => <i key={square.path} className={square.severity ? `has ${square.severity}` : ''} />)}
-                </span>
-              : <span className="brief-track" aria-hidden="true"><i style={{ width: `${(100 * riskyFiles) / total}%` }} /></span>}
-            <b>{risks.length} 风险 · {riskyFiles}/{total} 文件</b><Icon name="arrowRight" size={13}/>
-          </button>)}
-          <ul className="brief-legend" aria-label="方块图例">
-            <li><i className="has blocker" />阻断</li>
-            <li><i className="has warning" />警示</li>
-            <li><i />无风险</li>
-          </ul>
+          <header className="brief-section-head">
+            <div className="brief-layer-head-left">
+              <h2>风险分布</h2>
+              <div className="brief-seg" role="group" aria-label="风险分布视图">
+                <button
+                  type="button"
+                  className={layerView === 'squares' ? 'on' : ''}
+                  aria-pressed={layerView === 'squares'}
+                  onClick={() => setLayerView('squares')}
+                >
+                  分层方块
+                </button>
+                <button
+                  type="button"
+                  className={layerView === 'quadrant' ? 'on' : ''}
+                  aria-pressed={layerView === 'quadrant'}
+                  onClick={() => setLayerView('quadrant')}
+                >
+                  耦合象限
+                </button>
+              </div>
+            </div>
+            <button className="text-btn" type="button" onClick={() => setView('architecture')}>架构探索 <Icon name="arrowRight" size={14}/></button>
+          </header>
+          {layerView === 'quadrant' ? (
+            <CouplingQuadrant
+              graph={graph}
+              findings={findings}
+              onSelectFile={(path) => {
+                focusNode(path);
+                setView('architecture');
+              }}
+            />
+          ) : (
+            <>
+              <div className="brief-layer-labels"><span>架构层</span><span>每个方块是一个文件，颜色是它最严重的风险</span></div>
+              {layers.map(({ layer, risks, firstFile, squares, total, riskyFiles }) => <button className="brief-layer" key={layer} type="button"
+                disabled={!risks.length && !firstFile}
+                title={`${LAYER_LABEL[layer]}：${risks.length} 条风险，分布在 ${riskyFiles} 个文件（共 ${total} 个文件）${risks.length ? `。点击定位：${risks[0].finding.file}` : ''}`}
+                onClick={() => {
+                  if (risks.length) openFinding(risks[0].finding.id, 'architecture');
+                  else if (firstFile) { focusNode(firstFile); setView('architecture'); }
+                }}>
+                <span>{LAYER_LABEL[layer]}</span>
+                {total <= MAX_SQUARES
+                  ? <span className={`brief-squares${total > 24 ? ' dense' : ''}`} aria-hidden="true">
+                      {squares.map((square) => <i key={square.path} className={square.severity ? `has ${square.severity}` : ''} />)}
+                    </span>
+                  : <span className="brief-track" aria-hidden="true"><i style={{ width: `${(100 * riskyFiles) / total}%` }} /></span>}
+                <b>{risks.length} 风险 · {riskyFiles}/{total} 文件</b><Icon name="arrowRight" size={13}/>
+              </button>)}
+              <ul className="brief-legend" aria-label="方块图例">
+                <li><i className="has blocker" />阻断</li>
+                <li><i className="has warning" />警示</li>
+                <li><i />无风险</li>
+              </ul>
+            </>
+          )}
           <p className="brief-subnote">图中有 {graph.cycleComponentCount} 组循环，{graph.unresolved.length} 个未解析导入。</p>
           {topCycleBreak && (
             <div className="brief-cycle-action">
@@ -293,6 +376,9 @@ export function OverviewView() {
         <header className="brief-section-head">
           <h2>代码导读与接口清册</h2>
           <div className="brief-onboarding-actions">
+            <button className="text-btn" type="button" onClick={() => setOverlay('capsule')}>
+              TRAE 上下文包
+            </button>
             <button className="text-btn" type="button" onClick={copyOnboarding}>
               复制导读
             </button>

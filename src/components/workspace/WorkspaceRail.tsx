@@ -26,41 +26,57 @@ export function WorkspaceRail() {
   const setView = useAppStore((state) => state.setView);
   const setOverlay = useAppStore((state) => state.setOverlay);
   const desktop = useAppStore((state) => state.desktop);
+  const findings = useAppStore((state) => state.findings);
+  const checkedCount = useAppStore((state) => state.checkedIds.length);
+  const blockerCount = findings.reduce((sum, item) => sum + (item.severity === 'blocker' ? 1 : 0), 0);
 
   return (
     <nav className="workspace-rail" aria-label="工作区视图">
-      {ITEMS.map((item) => (
-        <Fragment key={item.id}>
-          <button
-            className={`rail-item${view === item.id ? ' active' : ''}`}
-            type="button"
-            aria-current={view === item.id ? 'page' : undefined}
-            aria-label={item.label}
-            title={LABELS[item.id]}
-            onClick={() => setView(item.id)}
-          >
-            <span className="rail-icon">
-              <Icon name={item.id} />
-            </span>
-            <span className="rail-label">{item.label}</span>
-            <span className="rail-full">{LABELS[item.id]}</span>
-          </button>
-          {item.id === 'risks' && (
+      {ITEMS.map((item) => {
+        const badge =
+          item.id === 'risks' && blockerCount > 0
+            ? { count: blockerCount, tone: 'blocker' as const }
+            : item.id === 'repair' && checkedCount > 0
+              ? { count: checkedCount, tone: 'accent' as const }
+              : null;
+        return (
+          <Fragment key={item.id}>
             <button
+              className={`rail-item${view === item.id ? ' active' : ''}`}
               type="button"
-              className="rail-item rail-source"
-              title="源码显微镜"
-              onClick={() => setOverlay('source')}
+              aria-current={view === item.id ? 'page' : undefined}
+              aria-label={item.label}
+              title={LABELS[item.id]}
+              onClick={() => setView(item.id)}
             >
               <span className="rail-icon">
-                <Icon name="file" />
+                <Icon name={item.id} />
               </span>
-              <span className="rail-label">源码</span>
-              <span className="rail-full">源码显微镜</span>
+              <span className="rail-label">{item.label}</span>
+              <span className="rail-full">{LABELS[item.id]}</span>
+              {badge && (
+                <span className={`rail-badge mono ${badge.tone}`} aria-hidden="true">
+                  {badge.count}
+                </span>
+              )}
             </button>
-          )}
-        </Fragment>
-      ))}
+            {item.id === 'risks' && (
+              <button
+                type="button"
+                className="rail-item rail-source"
+                title="源码显微镜"
+                onClick={() => setOverlay('source')}
+              >
+                <span className="rail-icon">
+                  <Icon name="file" />
+                </span>
+                <span className="rail-label">源码</span>
+                <span className="rail-full">源码显微镜</span>
+              </button>
+            )}
+          </Fragment>
+        );
+      })}
       {desktop && (
         <div className={`rail-watch${desktop.watching ? ' on' : ''}`} title={desktop.root}>
           <i aria-hidden="true" />

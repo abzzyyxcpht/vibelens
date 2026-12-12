@@ -1,6 +1,8 @@
 import { useMemo, useState } from 'react';
 import { buildHealthPassport } from '../core/health/metrics';
-import { PASSPORT_SIZE, renderPassportMarkdown, renderPassportSvg } from '../core/health/passport';
+import { describeParseCoverage } from '../core/health/parseCoverage';
+import { PASSPORT_SIZE, renderPassportMarkdown, renderPassportSummary, renderPassportSvg } from '../core/health/passport';
+import { copyWithFeedback } from '../lib/clipboard';
 import { downloadMarkdown, downloadPngFromSvg, safeFileName, svgDataUrl } from '../lib/export';
 import { useAppStore } from '../state/store';
 import { OverlayShell } from './OverlayShell';
@@ -34,6 +36,12 @@ export function PassportOverlay() {
     downloadMarkdown(`${safeFileName(passport.label)}-passport.md`, renderPassportMarkdown(passport));
   };
 
+  const copyReadmeSummary = () => {
+    if (!passport || !snapshot) return;
+    const summary = renderPassportSummary(passport, snapshot.preset, snapshot.supplyDegraded);
+    void copyWithFeedback(summary, '已复制 README 审计摘要，可直接粘贴至项目文档');
+  };
+
   return (
     <OverlayShell
       title="上线健康护照"
@@ -59,6 +67,9 @@ export function PassportOverlay() {
               </span>
             </div>
             <div className="vl-passport-buttons">
+              <button className="btn" type="button" onClick={copyReadmeSummary}>
+                复制 README 摘要
+              </button>
               <button className="btn" type="button" onClick={exportMarkdown}>
                 导出 Markdown
               </button>
@@ -68,6 +79,7 @@ export function PassportOverlay() {
             </div>
           </div>
           {error && <p className="vl-error">{error}</p>}
+          {(!passport.parseCoverage || passport.verdict === 'incomplete') && <p>{describeParseCoverage(passport.parseCoverage, passport.files)}</p>}
           <div className="vl-passport-frame">
             <img
               src={svgDataUrl(svg)}

@@ -28,13 +28,14 @@ export function createDesktopActions(set: StoreSet, get: StoreGet): DesktopActio
 
   return {
     async ingestDesktopProject(project) {
-      await get().ingestRaw(desktopDescriptor(project), project.files, false, {
+      const success = await get().ingestRaw(desktopDescriptor(project), project.files, false, {
         notes: [
           `桌面项目：${project.root}`,
           ...(project.truncated ? ['已达到 400 文件上限，仅分析前 400 个文件'] : []),
         ],
       });
       if (get().files.length === 0) return;
+      if (!success) return;
       set({
         source: markDesktopSource(),
         desktop: {
@@ -83,10 +84,10 @@ export function createDesktopActions(set: StoreSet, get: StoreGet): DesktopActio
           lastChanges: [],
           error: null,
         };
-        await get().ingestRaw(desktopDescriptor(project), project.files, false, {
+        const success = await get().ingestRaw(desktopDescriptor(project), project.files, false, {
           notes: [`完整复检：读取 ${project.files.length} 个文件${project.truncated ? '（达到上限）' : ''}`],
         });
-        set({ desktop, source: markDesktopSource() });
+        if (success) set({ desktop, source: markDesktopSource() });
       } catch (error) {
         set({ error: errorMessage(error) });
       }
@@ -159,6 +160,8 @@ export function createDesktopActions(set: StoreSet, get: StoreGet): DesktopActio
         set({
           files: nextFiles,
           parsed: nextParsed,
+          parseErrors: nextParsed.filter(file => file.parseError).map(file => `${file.path}: ${file.parseError}`),
+          healthSnapshot: null,
           graph,
           dependencies,
           findings,

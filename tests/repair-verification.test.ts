@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { analyzeSync } from '../src/core/analyze';
+import { collectParseCoverage } from '../src/core/health/parseCoverage';
 import { verifyRepair } from '../src/core/health/verification';
 import { fnv1a } from '../src/core/utils/hash';
 import type { Finding, SourceFile } from '../src/core/types';
@@ -46,6 +48,29 @@ function input(currentFindings: Finding[] = []) {
 }
 
 describe('修复复检', () => {
+  it('同一处未完成标记因当前文件语法损坏而消失时，要求重新解析再核验', () => {
+    const path = 'src/app.ts';
+    const content = '// TODO: finish the title\nexport const title = "demo";\n';
+    const before = analyzeSync([file(path, content)]);
+    const after = analyzeSync([file(path, content + 'export const unfinished =')]);
+    const target = before.audit.findings.find(item => item.ruleId === 'HOL-001')!;
+    expect(target).toBeDefined();
+    expect(after.audit.findings.some(item => item.id === target.id)).toBe(false);
+    const coverage = collectParseCoverage(after.files, after.parsedFiles);
+    expect(coverage.unavailable).toEqual([path]);
+    const result = verifyRepair({
+      ...input(after.audit.findings),
+      baselineFindings: [target],
+      baselineProjectFindingIds: before.audit.findings.map(item => item.id),
+      currentFiles: after.files,
+      frozen: [],
+      incompleteParsePaths: [...coverage.unavailable, ...coverage.recovered],
+    });
+    expect(result.resolvedIds).toEqual([]);
+    expect(result.pendingEvidenceIds).toEqual([target.id]);
+    expect(result.status).toBe('inconclusive');
+    expect(result.reasons.join('\n')).toContain(path);
+  });
   it('契约外的既有风险保留时只报告真正新增项', () => {
     const other = finding({ id: 'old', file: 'src/other.ts' });
     const added = finding({ id: 'new', file: 'src/new.ts' });
@@ -65,6 +90,31 @@ describe('修复复检', () => {
     expect(result.status).toBe('pass');
     expect(result.resolvedIds).toEqual(['XSS-001:src/app.ts:4:1']);
     expect(result.reasons.join('\n')).toContain('静态复检');
+  });
+
+  it('解析告警下实际仍然命中的风险保持失败', () => {
+    const baseline = finding();
+    const result = verifyRepair({ ...input([baseline]), incompleteParsePaths: [baseline.file] });
+    expect(result.status).toBe('fail');
+    expect(result.remainingIds).toEqual([baseline.id]);
+    expect(result.pendingEvidenceIds).toEqual([]);
+  });
+
+  it('解析缺口仅挂起相应文件的静态风险，保留其他来源的独立结论', () => {
+    const baseline = finding();
+    const other = finding({ id: 'other', file: 'src/ok.ts' });
+    const supply = finding({ id: 'dep', origin: 'supply' });
+    const semantic = finding({ id: 'review', origin: 'semantic' });
+    const result = verifyRepair({
+      ...input([]),
+      baselineFindings: [baseline, other, supply, semantic],
+      incompleteParsePaths: [baseline.file],
+      supplyEvidence: 'ready',
+      semanticEvidence: 'done',
+    });
+    expect(result.status).toBe('inconclusive');
+    expect(result.pendingEvidenceIds).toEqual([baseline.id]);
+    expect(result.resolvedIds).toEqual(['dep', 'other', 'review']);
   });
 
   it('行号移动但证据不变时识别为 moved，而不是新增风险', () => {

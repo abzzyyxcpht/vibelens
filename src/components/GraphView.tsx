@@ -8,8 +8,9 @@ import type { ArchitectureNode, LayerId, Severity } from '../core/types';
 import { downloadPngFromSvg, downloadSvgFile, safeFileName } from '../lib/export';
 import { useAppStore } from '../state/store';
 import { EmptyWorkspace } from './EmptyWorkspace';
+import { DependencyMatrixView } from './graph/DependencyMatrixView';
 import { GraphScene } from './graph/GraphScene';
-import { GraphToolbar, type GraphScope } from './graph/GraphToolbar';
+import { GraphToolbar, type ArchitectureMode, type GraphScope } from './graph/GraphToolbar';
 import { computeLayout, NODE_HEIGHT } from './graph/layout';
 import { MAX_ZOOM, MIN_ZOOM, useAutoCenter, useCanvasView } from './graph/useCanvasView';
 import { adjacentNode, type ArrowDirection } from './workspace/graphNavigation';
@@ -30,6 +31,7 @@ export function GraphView() {
   const focusPackage = useAppStore((state) => state.focusPackage);
   const openSimulation = useAppStore((state) => state.openSimulation);
   const openSource = useAppStore((state) => state.openSource);
+  const setOverlay = useAppStore((state) => state.setOverlay);
   const setWorkspaceView = useAppStore((state) => state.setView);
   const focusFinding = useAppStore((state) => state.focusFinding);
   const dismissError = useAppStore((state) => state.dismissError);
@@ -37,6 +39,7 @@ export function GraphView() {
   const source = useAppStore((state) => state.source);
 
   const [showPackages, setShowPackages] = useState(true);
+  const [viewMode, setViewMode] = useState<ArchitectureMode>('graph');
   const [scope, setScope] = useState<GraphScope>('all');
   const [query, setQuery] = useState('');
   const [layerFilter, setLayerFilter] = useState<LayerId | 'all'>('all');
@@ -233,6 +236,8 @@ export function GraphView() {
     <>
       {graph.nodes.length > 0 && (
         <GraphToolbar
+          viewMode={viewMode}
+          onViewModeChange={setViewMode}
           visibleNodeCount={visibleNodes.length}
           visibleEdgeCount={visibleEdges.length}
           cycleCount={graph.cycles.length}
@@ -308,152 +313,171 @@ export function GraphView() {
             aria-hidden="true"
           />
         )}
-        {graph.nodes.length > 0 && (
-          <div className="canvas-zoom" role="group" aria-label="画布缩放">
-            <button
-              className="tool-btn"
-              type="button"
-              aria-label="缩小"
-              disabled={view.zoom <= MIN_ZOOM}
-              onClick={() => setView((current) => ({ ...current, zoom: Math.max(MIN_ZOOM, current.zoom / 1.2) }))}
-            >
-              −
-            </button>
-            <span className="zoom-readout">{Math.round(view.zoom * 100)}%</span>
-            <button
-              className="tool-btn"
-              type="button"
-              aria-label="放大"
-              disabled={view.zoom >= MAX_ZOOM}
-              onClick={() => setView((current) => ({ ...current, zoom: Math.min(MAX_ZOOM, current.zoom * 1.2) }))}
-            >
-              +
-            </button>
-            <button
-              className="tool-btn"
-              type="button"
-              title="适应画布，显示所有可见节点"
-              onClick={() => setView({ zoom: fitScale, x: 0, y: 0 })}
-            >
-              全景
-            </button>
-          </div>
-        )}
-
-        <svg
-          className={`graph-svg${blast ? ' focusing' : ''}`}
-          width={size.width}
-          height={size.height}
-          role="group"
-          aria-label="四层架构依赖图"
-          onKeyDown={(event) => {
-            if (!['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(event.key)) return;
-            const currentId = (event.target as SVGElement).closest('[data-graph-id]')?.getAttribute('data-graph-id') ?? '';
-            const current = layout.byId.get(currentId);
-            if (!current) return;
-            event.preventDefault();
-            const id = adjacentNode(layout.nodes, current, event.key as ArrowDirection);
-            if (!id) return;
-            const next = layout.byId.get(id);
-            if (!next) return;
-            const screenY = translateY + next.y * scale;
-            const screenX = translateX + next.x * scale;
-            if (
-              screenY < 0 ||
-              screenY + next.h * scale > size.height ||
-              screenX < 0 ||
-              screenX + next.w * scale > size.width
-            ) {
-              centerOn(next);
+        {viewMode === 'matrix' && graph.nodes.length > 0 ? (
+          <DependencyMatrixView
+            graph={graph}
+            findings={findings}
+            selectedPath={selectedPath}
+            onFocusFile={(path) => focusNode(path)}
+            onOpenSource={openSource}
+            onSimulateEdge={(cell) =>
+              openSimulation({ path: cell.fromPath, mode: 'remove-edge', edgeId: cell.edgeId })
             }
-            event.currentTarget
-              .querySelector<SVGElement>(`[data-graph-id="${CSS.escape(id)}"]`)
-              ?.focus({ preventScroll: true });
-          }}
-        >
-          <defs>
-            <clipPath id="node-lettering">
-              <rect x="8" width={layout.nodeWidth - 15} height={NODE_HEIGHT} />
-            </clipPath>
-            <marker
-              id="arrow"
-              markerUnits="userSpaceOnUse"
-              viewBox="0 0 6 6"
-              refX="5.4"
-              refY="3"
-              markerWidth="6"
-              markerHeight="6"
-              orient="auto-start-reverse"
-            >
-              <path d="M0,0 L6,3 L0,6 Z" fill="var(--line-strong)" />
-            </marker>
-            <marker
-              id="arrow-hot"
-              markerUnits="userSpaceOnUse"
-              viewBox="0 0 6 6"
-              refX="5.4"
-              refY="3"
-              markerWidth="7"
-              markerHeight="7"
-              orient="auto-start-reverse"
-            >
-              <path d="M0,0 L6,3 L0,6 Z" fill="var(--seal-warn)" />
-            </marker>
-            <marker
-              id="arrow-trace"
-              markerUnits="userSpaceOnUse"
-              viewBox="0 0 6 6"
-              refX="5.4"
-              refY="3"
-              markerWidth="7"
-              markerHeight="7"
-              orient="auto"
-            >
-              <path d="M0,0 L6,3 L0,6 Z" fill="var(--scope-accent)" />
-            </marker>
-          </defs>
+            onOpenCapsule={(path) => {
+              focusNode(path);
+              setOverlay('capsule');
+            }}
+          />
+        ) : (
+          <>
+            {graph.nodes.length > 0 && (
+              <div className="canvas-zoom" role="group" aria-label="画布缩放">
+                <button
+                  className="tool-btn"
+                  type="button"
+                  aria-label="缩小"
+                  disabled={view.zoom <= MIN_ZOOM}
+                  onClick={() => setView((current) => ({ ...current, zoom: Math.max(MIN_ZOOM, current.zoom / 1.2) }))}
+                >
+                  −
+                </button>
+                <span className="zoom-readout">{Math.round(view.zoom * 100)}%</span>
+                <button
+                  className="tool-btn"
+                  type="button"
+                  aria-label="放大"
+                  disabled={view.zoom >= MAX_ZOOM}
+                  onClick={() => setView((current) => ({ ...current, zoom: Math.min(MAX_ZOOM, current.zoom * 1.2) }))}
+                >
+                  +
+                </button>
+                <button
+                  className="tool-btn"
+                  type="button"
+                  title="适应画布，显示所有可见节点"
+                  onClick={() => setView({ zoom: fitScale, x: 0, y: 0 })}
+                >
+                  全景
+                </button>
+              </div>
+            )}
 
-          <rect className="graph-bg" width="100%" height="100%" fill="transparent" {...panHandlers} />
-
-          <g transform={`translate(${translateX} ${translateY}) scale(${scale})`}>
-            <GraphScene
-              layout={layout}
-              visibleEdges={visibleEdges}
-              layerCounts={layerCounts}
-              blast={blast}
-              surgicalSet={surgicalSet}
-              frozenSet={frozenSet}
-              involvedPaths={involvedPaths}
-              involvedIds={involvedIds}
-              routeEdges={routeEdges}
-              riskByFile={riskByFile}
-              evidenceByPackage={evidenceByPackage}
-              semanticRoles={semanticRoles}
-              tabStop={tabStop}
-              onKeyboardFocus={setKeyboardNode}
-              onSelectNode={selectNode}
-              onStartTrace={startTrace}
-            />
-          </g>
-        </svg>
-
-        {graph.nodes.length > 0 && visibleNodes.length === 0 && (
-          <div className="graph-empty-filter">
-            <strong>没有匹配的架构节点</strong>
-            <span>清空搜索，或切回全部图层与完整依赖。</span>
-            <button
-              className="btn"
-              type="button"
-              onClick={() => {
-                setQuery('');
-                setLayerFilter('all');
-                setScope('all');
-                setShowPackages(true);
+            <svg
+              className={`graph-svg${blast ? ' focusing' : ''}`}
+              width={size.width}
+              height={size.height}
+              role="group"
+              aria-label="四层架构依赖图"
+              onKeyDown={(event) => {
+                if (!['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(event.key)) return;
+                const currentId = (event.target as SVGElement).closest('[data-graph-id]')?.getAttribute('data-graph-id') ?? '';
+                const current = layout.byId.get(currentId);
+                if (!current) return;
+                event.preventDefault();
+                const id = adjacentNode(layout.nodes, current, event.key as ArrowDirection);
+                if (!id) return;
+                const next = layout.byId.get(id);
+                if (!next) return;
+                const screenY = translateY + next.y * scale;
+                const screenX = translateX + next.x * scale;
+                if (
+                  screenY < 0 ||
+                  screenY + next.h * scale > size.height ||
+                  screenX < 0 ||
+                  screenX + next.w * scale > size.width
+                ) {
+                  centerOn(next);
+                }
+                event.currentTarget
+                  .querySelector<SVGElement>(`[data-graph-id="${CSS.escape(id)}"]`)
+                  ?.focus({ preventScroll: true });
               }}
             >
-              重置筛选
-            </button>
-          </div>
+              <defs>
+                <clipPath id="node-lettering">
+                  <rect x="8" width={layout.nodeWidth - 15} height={NODE_HEIGHT} />
+                </clipPath>
+                <marker
+                  id="arrow"
+                  markerUnits="userSpaceOnUse"
+                  viewBox="0 0 6 6"
+                  refX="5.4"
+                  refY="3"
+                  markerWidth="6"
+                  markerHeight="6"
+                  orient="auto-start-reverse"
+                >
+                  <path d="M0,0 L6,3 L0,6 Z" fill="var(--line-strong)" />
+                </marker>
+                <marker
+                  id="arrow-hot"
+                  markerUnits="userSpaceOnUse"
+                  viewBox="0 0 6 6"
+                  refX="5.4"
+                  refY="3"
+                  markerWidth="7"
+                  markerHeight="7"
+                  orient="auto-start-reverse"
+                >
+                  <path d="M0,0 L6,3 L0,6 Z" fill="var(--seal-warn)" />
+                </marker>
+                <marker
+                  id="arrow-trace"
+                  markerUnits="userSpaceOnUse"
+                  viewBox="0 0 6 6"
+                  refX="5.4"
+                  refY="3"
+                  markerWidth="7"
+                  markerHeight="7"
+                  orient="auto"
+                >
+                  <path d="M0,0 L6,3 L0,6 Z" fill="var(--scope-accent)" />
+                </marker>
+              </defs>
+
+              <rect className="graph-bg" width="100%" height="100%" fill="transparent" {...panHandlers} />
+
+              <g transform={`translate(${translateX} ${translateY}) scale(${scale})`}>
+                <GraphScene
+                  layout={layout}
+                  visibleEdges={visibleEdges}
+                  layerCounts={layerCounts}
+                  blast={blast}
+                  surgicalSet={surgicalSet}
+                  frozenSet={frozenSet}
+                  involvedPaths={involvedPaths}
+                  involvedIds={involvedIds}
+                  routeEdges={routeEdges}
+                  riskByFile={riskByFile}
+                  evidenceByPackage={evidenceByPackage}
+                  semanticRoles={semanticRoles}
+                  tabStop={tabStop}
+                  onKeyboardFocus={setKeyboardNode}
+                  onSelectNode={selectNode}
+                  onStartTrace={startTrace}
+                />
+              </g>
+            </svg>
+
+            {graph.nodes.length > 0 && visibleNodes.length === 0 && (
+              <div className="graph-empty-filter">
+                <strong>没有匹配的架构节点</strong>
+                <span>清空搜索，或切回全部图层与完整依赖。</span>
+                <button
+                  className="btn"
+                  type="button"
+                  onClick={() => {
+                    setQuery('');
+                    setLayerFilter('all');
+                    setScope('all');
+                    setShowPackages(true);
+                  }}
+                >
+                  重置筛选
+                </button>
+              </div>
+            )}
+          </>
         )}
         {graph.nodes.length === 0 && !loading && <EmptyWorkspace />}
 
@@ -475,7 +499,7 @@ export function GraphView() {
         )}
       </div>
 
-      {graph.nodes.length > 0 && (
+      {graph.nodes.length > 0 && viewMode === 'graph' && (
         <div className="canvas-foot explorer-foot">
           {hasOrigin ? (
             <>
@@ -483,9 +507,14 @@ export function GraphView() {
                 {nodeById.get(origin)?.path}
               </span>
               {selectedNode && (
-                <button className="tool-btn" type="button" onClick={() => openSource(selectedNode.path)}>
-                  查看源码
-                </button>
+                <>
+                  <button className="tool-btn" type="button" onClick={() => openSource(selectedNode.path)}>
+                    查看源码
+                  </button>
+                  <button className="tool-btn" type="button" onClick={() => setOverlay('capsule')}>
+                    TRAE 上下文包
+                  </button>
+                </>
               )}
               {scope !== 'trace' && (
                 <button

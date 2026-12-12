@@ -17,6 +17,7 @@ export function BlastRadiusPanel() {
   const setChecked = useAppStore((state) => state.setChecked);
   const setTab = useAppStore((state) => state.setTab);
   const openSource = useAppStore((state) => state.openSource);
+  const setOverlay = useAppStore((state) => state.setOverlay);
   const setView = useAppStore((state) => state.setView);
 
   const selectedFinding = useMemo(
@@ -87,6 +88,7 @@ export function BlastRadiusPanel() {
           {semanticRole && <div className="semantic-note-block">AI 语义：{semanticRole}</div>}
           <div className="blast-context-actions">
             {!isPackage && <button type="button" className="btn tiny" onClick={() => openSource(blast.targetPath, selectedFinding?.line)}>查看源码</button>}
+            {!isPackage && <button type="button" className="btn tiny" onClick={() => setOverlay('capsule')}>TRAE 上下文包</button>}
             {selectedFinding && <button type="button" className="btn tiny" onClick={() => setView('risks')}>查看风险证据</button>}
           </div>
         </div>

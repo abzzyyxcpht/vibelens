@@ -60,6 +60,9 @@ export function OpticalMarkPlate() {
       <g stroke="var(--scope-ink-2)" fill="none">
         <path d="M16 34V16h18m502 0h18v18M16 296v18h18m502 0h18v-18" />
       </g>
+      <g stroke="var(--scope-copper)" strokeWidth="1" opacity=".55">
+        <path d="M96 310v-5m42 5v-8m42 8v-5m42 5v-5m42 5v-8m42 8v-5m42 5v-5m42 5v-8m42 8v-5m42 5v-5" />
+      </g>
     </svg>
   );
 }

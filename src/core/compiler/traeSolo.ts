@@ -17,6 +17,7 @@ const SEVERITY_RANK: Record<Finding['severity'], number> = { blocker: 0, warning
 const LAYER_PRIORITY: Record<LayerId, number> = { external: 0, data: 1, logic: 2, ui: 3 };
 
 const SOURCE_LABEL: Record<SourceKind, string> = {
+  snippet: '本地粘贴片段',
   sample: '内置样本',
   folder: '本地文件夹',
   zip: 'ZIP 压缩包',

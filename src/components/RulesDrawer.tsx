@@ -151,7 +151,7 @@ export function RulesDrawer() {
                 <span className="vl-rule-id mono">{rule.id}</span>
                 <span className="vl-rule-title">{rule.title}{query && <small>{rule.description}</small>}</span>
                 <span className="vl-rule-meta mono">
-                  {SEVERITY_LABEL[rule.severity] ?? rule.severity} · {rule.category} · 命中 {count}
+                  {SEVERITY_LABEL[rule.severity] ?? rule.severity} · {rule.category} · {enabled ? `命中 ${count}` : '当前预设未启用'}
                 </span>
               </li>
             );

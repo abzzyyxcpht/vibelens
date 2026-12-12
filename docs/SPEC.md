@@ -932,3 +932,26 @@ npm run build
   - `routes` / `endpoints`：汇总 JS / TS / Python / Go 解析出的全部 HTTP 路由与出站端点（带精确 `file:line`）。
   - `renderOnboardingMarkdown(brief)` 确定性输出 `ARCHITECTURE.md`，可直接作为阅读手册或 TRAE 项目上下文，零模型调用、零幻觉。
 - 发射台每条 `risk` 检查项提供「去处理」直达对应筛选后的风险中心或架构循环视图；供应链处于未核验/离线状态时提供「重新核验」入口直接触发 `scanSupply`。
+
+### 19.6 粘贴代码片段快检、内联修复预览与时间机器演化图
+
+- 片段快检（`src/core/ingest/snippet.ts`）：支持用户直接粘贴任意 JS/TS/React、Vue、Python、Go、HTML 或 SQL 代码片段，自动识别语言并封装为单文件 `RawFile` 走与本地项目完全一致的 Worker AST、48 条规则、冲击波、TRAE 契约与沙盒试修闭环。
+- 风险详情页（`RiskDetail.tsx`）在「证据与建议」页签内直接展示 `buildFixPreview` 生成的红绿行级最小修改 Diff 预览与「复制补丁 Diff」按钮。
+- 风险中心顶部增设「勾选全部阻断」快捷按钮与严重度比例条；时间机器在 ≥ 2 条快照时绘制纯 SVG 光学演化趋势图（明确标明纵轴就绪分 0–100、钴蓝折线与阻断标记，点击节点可切换比对基线）；健康护照支持一键复制适合贴入 README 的 Markdown 结论摘要。
+
+
+### 19.7 本地体验和恢复（0.2.1）
+
+- 片段有独立来源与项目身份。首次输入先验证路径、后缀与文件大小。粘贴复检沿用原契约的目标路径。Worker 失败时未完成的结果不参与评分，草稿与先前成功分析的工作区可恢复。
+- “下载补丁”按原文件的缩进、逐行换行符与末行状态输出统一差异。需人工决定的修复直接展示建议。健康护照的可复制摘要包含扫描时刻与供应链证据状态。
+- 首页导览由用户显式开启。普通选择样本、本地导入、片段与文件深链接直接进入工作区。桌面启动脚本在本版便携 EXE 尚未生成时，可以从当前源码启动 Electron。
+- `npm run build:standalone` 输出可直接打开的 `release/VibeLens.html`，包含四个样本、本地字体、开源许可及可离线运行的经典 Worker。单文件版以缓存或内置种子展示供应链证据。常规 Web/PWA 和桌面版仍可联网核验。用 `python scripts/check-standalone.py release/VibeLens.html` 在断网 Chromium 中检验每个样本的图谱和契约导出。
+
+- 解析覆盖证据区分结构失败、部分恢复及仅文本检查。语法错误片段留在编辑器。混合工程保留可用的依赖边，发布判断和护照提示解析范围不完整。复检时，原来存在的静态风险若因所在文件解析失败或部分恢复而无法复核，会列入待补证据。旧快照按其实际记录展示。
+
+### 19.8 依赖结构矩阵、TRAE 上下文手术包与耦合象限（0.2.1 旗舰演进）
+
+- **依赖结构矩阵（`src/core/graph/matrix.ts`）**：纯函数 `buildDependencyMatrix(graph, findings, limit)` 按 `LAYER_ORDER`（`ui → logic → data → external`）与风险/环/扇入确定性排序文件节点（默认展示前 28 个核心文件并标注隐藏数），将全部内部文件依赖边分类为 `forward`（正向分层）、`same`（同层调用）、`reverse`（逆向跨层）与 `cycle`（同一强连通分量内的循环边），输出整仓真实的「分层纯净度（%）」与「耦合密度（%）」。架构探索页支持在「拓扑图谱」与「依赖矩阵」之间切换，点击矩阵单元可直接查看导入源码行或进入「推演断开此边」。
+- **TRAE 上下文手术包（`src/core/compiler/contextCapsule.ts`）**：纯函数 `compileContextCapsule(input)` 面向任意选中文件（无缺陷时亦可用），基于真实 AST、冲击波与冻结白名单生成面向 TRAE Builder / SOLO 的最小上下文 Markdown：仅包含目标文件源码（可选）、上游调用方的精确 `import` 与符号使用行、下游被依赖文件的导出接口骨架与外部依赖版本、以及只读冻结护栏与优先拆环提示。内置确定性中英混合 Token 估算器，量化展示「全仓 Token → 手术包 Token」及压缩比例。
+- **技术栈构成与耦合象限（`src/core/health/composition.ts`）**：纯函数 `computeStackComposition` 按语言统计文件数、代码行与占比，在项目总览顶部以等比例刻度条展示；`buildCouplingPoints` 计算全部文件节点的扇入、扇出、LOC 与最严重风险，支持总览「风险分布」在「分层方块」与「耦合象限」散点图间切换，并在风险中心集成实时「修复收益预演条」（显式标注「预演」，复用 `projectFixImpact`，不写入快照历史）。
+

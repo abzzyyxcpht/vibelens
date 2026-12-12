@@ -56,9 +56,13 @@ STAMP = r"""
     const style=getComputedStyle(el);
     measure(el,rect,label,el instanceof SVGElement ? style.fill : style.color);
   }
-  for (const el of document.querySelectorAll('input[placeholder]')) {
-    if (el.value) continue;
-    measure(el,el.getBoundingClientRect(),el.placeholder,getComputedStyle(el,'::placeholder').color);
+  for (const el of document.querySelectorAll('input[placeholder],textarea[placeholder]')) {
+    const text = el.value || el.placeholder;
+    measure(el,el.getBoundingClientRect(),text,getComputedStyle(el,el.value ? null : '::placeholder').color);
+  }
+  for (const el of document.querySelectorAll('select')) {
+    const label = el.selectedOptions[0]?.textContent || '';
+    measure(el,el.getBoundingClientRect(),label,getComputedStyle(el).color);
   }
   return rows;
 }
@@ -82,12 +86,13 @@ def run_case(args, size, theme):
     with sync_playwright() as pw:
         browser = pw.chromium.launch()
         ctx = browser.new_context(viewport={'width': w, 'height': h}, reduced_motion='reduce', service_workers='block')
-        ctx.add_init_script(f"localStorage.setItem('vibelens.guide.v2','done');localStorage.setItem('vibelens.theme','{theme}');")
+        ctx.add_init_script(f"localStorage.setItem('vibelens.theme','{theme}');")
         ctx.route('**/*', lambda route: route.continue_() if route.request.url.startswith(args.url.rstrip('/') + '/') else route.abort())
         page = ctx.new_page()
         page.on('pageerror', lambda err: errors.append(str(err)))
         page.set_default_timeout(7500)
         def collect(name):
+            page.wait_for_function('expected => document.documentElement.dataset.theme === expected', arg=theme)
             page.evaluate('document.fonts.ready')
             settle = 'new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)))'
             page.evaluate(settle)
@@ -119,13 +124,35 @@ def run_case(args, size, theme):
         page.goto(args.url,wait_until='networkidle')
         page.locator('.entry-hero').wait_for(timeout=30000)
         collect('landing')
+        sample_names = page.locator('.sample-project .sample-name')
+        assert sample_names.count() == 4
+        assert sample_names.evaluate_all("""items => items.every(item => item.clientWidth > 0 &&
+            item.scrollWidth <= item.clientWidth + 1)"""), 'Sample titles are clipped'
+        page.get_by_role('button',name='粘贴代码片段',exact=True).click()
+        editor = page.get_by_role('textbox',name='粘贴要分析的源码')
+        editor.wait_for()
+        collect('paste-placeholder')
+        editor.fill('export const sum = (a, b) => a + b;')
+        collect('paste-editor')
+        page.keyboard.press('Escape')
         page.locator('.sample-project', has_text='评论区').click()
         nav = page.get_by_role('navigation', name='工作区视图')
-        nav.wait_for()
+        nav.wait_for(timeout=45000)
         page.locator('.brief-dimensions').wait_for()
         page.wait_for_function("document.querySelector('.brief-health-main')?.textContent.includes('阻断')", timeout=45000)
         for toast in page.locator('.toast-close').all(): toast.click()
         collect('overview')
+        assert not page.locator('.vl-guide').is_visible(), 'Opening a sample must preserve the selected workspace'
+        page.get_by_role('button', name='耦合象限', exact=True).click()
+        page.locator('.quad-svg').wait_for()
+        collect('overview-quadrant')
+        page.get_by_role('button', name='分层方块', exact=True).click()
+        page.keyboard.press('Control+k')
+        page.get_by_role('combobox',name='搜索工作区').fill('打开演示')
+        page.locator('.cmd-input').press('Enter')
+        page.locator('.vl-guide').wait_for()
+        collect('guide')
+        page.get_by_role('button',name='关闭演示',exact=True).click()
         def view(label): nav.get_by_role('button', name=label, exact=True).click()
         view('风险')
         page.locator('.inbox-open').first.click()
@@ -133,6 +160,15 @@ def run_case(args, size, theme):
         view('架构')
         page.locator('[data-graph-id]').first.wait_for()
         collect('architecture')
+        page.get_by_role('button', name='依赖矩阵', exact=True).click()
+        page.locator('.dsm-table').wait_for()
+        collect('dsm-matrix')
+        page.locator('.dsm-readout').get_by_role('button', name='TRAE 上下文包', exact=True).click()
+        page.locator('.capsule-workbench').wait_for()
+        collect('context-capsule')
+        page.keyboard.press('Escape')
+        page.get_by_role('button', name='拓扑图谱', exact=True).click()
+        page.locator('[data-graph-id]').first.wait_for()
         if w == 375: page.get_by_role('button',name='缺陷与契约').click()
         for name, label in [('drawer-risks','缺陷溯源'),('drawer-blast','冲击波'),('drawer-contract','契约编译')]:
             page.locator('.inspector').get_by_role('tab',name=label).click()
@@ -155,7 +191,25 @@ def run_case(args, size, theme):
         for toast in page.locator('.toast-close').all(): toast.click()
         collect('repair')
         view('时间')
+        page.locator('.history-entry').first.wait_for()
         collect('timeline')
+        page.get_by_role('button',name='更多',exact=True).click()
+        page.get_by_role('menuitem',name='规则与扩展',exact=False).click()
+        page.get_by_role('button',name='仅安全',exact=False).click()
+        collect('rules')
+        page.keyboard.press('Escape')
+        chart = page.locator('.trend-svg')
+        chart.wait_for()
+        points = chart.get_by_role('button')
+        point = points.first
+        point.focus()
+        selected = point.get_attribute('aria-pressed')
+        point.press('Space')
+        assert point.get_attribute('aria-pressed') != selected
+        assert point.evaluate('el => el === document.activeElement')
+        point.press('Enter')
+        assert point.get_attribute('aria-pressed') == selected
+        collect('timeline-trend')
         view('发射')
         collect('launch')
         page.get_by_role('button', name='打开健康护照').click()

@@ -1,4 +1,5 @@
 import type { Finding, HealthSnapshot } from '../types';
+import { describeParseCoverage, incompleteParse } from './parseCoverage';
 
 export type ReleaseCheckStatus = 'pass' | 'risk' | 'unchecked';
 interface ReleaseCheck {
@@ -76,12 +77,22 @@ export function buildReleaseReview(
   );
   add('mobile', '移动端实测', '尚未采集真实移动设备视口', false, false);
   add('functional', '基础功能完整性', full ? hollow + ' 条业务完整性发现' : presetNote, full, hollow > 0);
+  const partial = snapshot && incompleteParse(snapshot.parseCoverage, snapshot.files);
+  if (partial) {
+    for (const check of checks) {
+      if (check.id === 'supply' || check.id === 'mobile') continue;
+      if (check.status === 'pass') check.status = 'unchecked';
+      check.detail += ' · 结构检查范围不完整';
+    }
+  }
   const counts = { pass: 0, risk: 0, unchecked: 0 };
   for (const check of checks) counts[check.status]++;
   const verdict = !snapshot
     ? '正在等待扫描证据'
     : snapshot.blockers
       ? '先处理 ' + snapshot.blockers + ' 项阻断'
+      : partial
+        ? describeParseCoverage(snapshot.parseCoverage, snapshot.files)
       : counts.risk
         ? '复核 ' + counts.risk + ' 项风险检查'
         : counts.unchecked

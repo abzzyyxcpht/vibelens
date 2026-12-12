@@ -41,7 +41,7 @@ export function decodeWorkspaceHistory(raw: string | null): WorkspaceBookmark[] 
           entry &&
           typeof entry.projectId === 'string' &&
           typeof entry.label === 'string' &&
-          ['folder', 'github', 'zip', 'sample'].includes(entry.kind) &&
+          ['folder', 'github', 'zip', 'sample', 'snippet'].includes(entry.kind) &&
           VIEWS.includes(entry.view) &&
           ['all', 'blocker', 'warning', 'missing'].includes(entry.severity) &&
           CATEGORIES.includes(entry.category) &&

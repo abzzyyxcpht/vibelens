@@ -60,7 +60,7 @@
   height: auto;
 }
 .sample-library {
-  margin-top: clamp(32px, 5vw, 76px);
+  margin-top: clamp(24px, 3.6vw, 44px);
 }
 .sample-library h2 {
   margin-bottom: var(--sp-4);
@@ -68,9 +68,9 @@
 }
 .sample-project {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) minmax(0, 1fr) auto;
+  grid-template-columns: auto auto minmax(0, 1fr) minmax(0, 1fr) auto;
   align-items: center;
-  gap: var(--sp-5);
+  gap: var(--sp-4);
   width: 100%;
   text-align: left;
   padding: var(--sp-4) var(--sp-3);
@@ -78,6 +78,15 @@
   border-top: 1px solid var(--line-strong);
   background: transparent;
   color: var(--ink);
+}
+.sample-idx {
+  font-size: var(--fs-11);
+  font-weight: var(--w-semibold);
+  color: var(--copper-ink);
+  background: var(--paper);
+}
+.sample-project:hover .sample-idx {
+  background: transparent;
 }
 .sample-project:hover {
   background: var(--hover);
@@ -128,9 +137,6 @@
     grid-template-columns: auto minmax(0, 1fr) auto;
     gap: var(--sp-3);
   }
-  .sample-subject {
-    display: none;
-  }
 }
 
 .recent-projects {
@@ -154,4 +160,55 @@
 .recent-projects small {
   color: var(--ink-2);
   font-size: var(--fs-11);
+}
+
+.entry-calibrations {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--sp-4);
+  margin-top: clamp(24px, 3.6vw, 44px);
+  padding-block: var(--sp-4);
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+  background: var(--paper);
+}
+.entry-calibrations div {
+  display: grid;
+  gap: 3px;
+}
+.entry-calibrations dt {
+  font-size: var(--fs-11);
+  color: var(--ink-3);
+  background: var(--paper);
+}
+.entry-calibrations dd {
+  margin: 0;
+  font-size: var(--fs-13);
+  font-weight: var(--w-semibold);
+  color: var(--ink);
+  background: var(--paper);
+}
+.sample-subject {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-1);
+}
+.sample-subject em {
+  font-style: normal;
+  padding: 2px 7px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-2);
+  background: var(--panel);
+  color: var(--ink-2);
+  font-size: var(--fs-11);
+}
+@media (max-width: 760px) {
+  .sample-project .sample-idx,
+  .sample-project .sample-subject {
+    display: none;
+  }
+  .entry-calibrations {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--sp-3);
+  }
 }

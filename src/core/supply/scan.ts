@@ -175,7 +175,8 @@ export async function scanSupplyChain(queries: PackageQuery[]): Promise<SupplySc
 
   if (missing.length > 0) {
     const patches = new Map<string, PackageEvidencePatch>();
-    const providers = supplyChainRegistry.list();
+    // A single-file review uses the evidence cache and bundled offline seed.
+    const providers = import.meta.env?.MODE === 'standalone' ? [] : supplyChainRegistry.list();
 
     for (const provider of providers) {
       const supported = missing.filter((query) => provider.supports(query));

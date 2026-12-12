@@ -101,6 +101,7 @@ async function rescanInMemory(
     supplyEvidence: evidence,
     auditStats: audit.stats,
     parseErrors: project.errors,
+    healthSnapshot: null,
     selectedPath,
     selectedFindingId: selectedFinding?.id ?? null,
     blast,

@@ -1,4 +1,5 @@
 import type { HealthDiff, HealthSnapshot } from '../types';
+import { incompleteParse } from './parseCoverage';
 import { openHealthDb } from './db';
 
 const STORE = 'snapshots';
@@ -76,6 +77,7 @@ function snapshotSignature(snapshot: HealthSnapshot): string {
     snapshot.findingIds?.join(',') ?? '',
     snapshot.findingIds?.map(id => snapshot.findingSeverities?.[id] ?? '').join(',') ?? '',
     snapshot.preset,
+    JSON.stringify(snapshot.parseCoverage ?? null),
     snapshot.findingFingerprints?.join(',') ?? '',
   ].join('|');
 }
@@ -242,6 +244,8 @@ export function diffSnapshots(previous: HealthSnapshot, current: HealthSnapshot)
     severityChanges,
     detailAvailable,
     improved:
-      readinessDelta > 0 || clearedBlockers > 0 || removedPackages.length > 0 || clearedWarnings > 0,
+      !incompleteParse(current.parseCoverage, current.files) && (
+        readinessDelta > 0 || clearedBlockers > 0 || removedPackages.length > 0 || clearedWarnings > 0
+      ),
   };
 }

@@ -45,6 +45,10 @@ export function RepairScopePanel() {
   const recheck = async () => {
     if (busy || !session || stale) return;
     const store = useAppStore.getState();
+    if (source?.kind === 'snippet') {
+      store.setOverlay('paste-recheck');
+      return;
+    }
     if (!desktop && source?.kind === 'zip') {
       zipRef.current?.click();
       return;
@@ -141,6 +145,8 @@ export function RepairScopePanel() {
             <button className="btn" disabled={busy || stale} onClick={() => void recheck()}>
               {busy
                 ? '正在复扫…'
+                : source?.kind === 'snippet'
+                  ? '粘贴修复后代码'
                 : desktop
                   ? '重新扫描项目'
                   : source?.kind === 'sample'

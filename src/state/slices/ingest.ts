@@ -4,6 +4,7 @@ import { computeBlastRadius } from '../../core/graph/blastRadius';
 import { buildArchitectureGraph } from '../../core/graph/buildGraph';
 import { readDataTransfer, readFileList } from '../../core/ingest/folder';
 import { normalizeFileSet } from '../../core/ingest/fileFilter';
+import { buildSnippetRawFile, detectSnippetLanguage, languageForSnippetPath, snippetProjectId, validateSnippet } from '../../core/ingest/snippet';
 import { ingestGithub, parseGithubTarget } from '../../core/ingest/github';
 import { readZipFile } from '../../core/ingest/zip';
 import { parseFilesInWorker } from '../../core/parsers/workerClient';
@@ -15,18 +16,25 @@ import { notify } from '../toast';
 import { recentWorkspaces } from '../workspaceHistory';
 import { INITIAL, initialView } from '../storeInitial';
 import { contractFromRepair, errorMessage, isSameSource, runPresetAudit } from '../storeHelpers';
-import type { IngestActions, StoreGet, StoreSet } from '../storeTypes';
+import type { AppState, IngestActions, StoreGet, StoreSet } from '../storeTypes';
 
 export function createIngestActions(set: StoreSet, get: StoreGet): IngestActions {
+  let revision = 0;
+  let lastAnalyzed: AppState | null = null;
   return {
     async ingestRaw(descriptor, rawFiles, stripRoot, options = {}) {
       const previous = get();
+      const run = ++revision;
+      if (!previous.source) lastAnalyzed = null;
+      if (previous.auditStats && previous.files.length) lastAnalyzed = previous;
+      const editingSnippet = descriptor.kind === 'snippet' && (previous.overlay === 'paste' || previous.overlay === 'paste-recheck');
       const retainedRepair =
         previous.repairSession && isSameSource(previous.source, descriptor) ? previous.repairSession : null;
       set({
         ...INITIAL,
         // 外观偏好不属于项目状态：保留本次会话里切换过的主题，否则会与已写入 localStorage 的值不一致。
         theme: previous.theme,
+        overlay: editingSnippet || (options.keepGuide && previous.overlay === 'guide') ? previous.overlay : 'none',
         phase: 'ingesting',
         source: descriptor,
         repairSession: retainedRepair,
@@ -57,7 +65,10 @@ export function createIngestActions(set: StoreSet, get: StoreGet): IngestActions
           }),
           retainedRepair ?? readRepairSession(projectId),
         ]);
-        if (get().files !== normalized.files) return;
+        if (revision !== run || get().files !== normalized.files) return false;
+        if (descriptor.kind === 'snippet' && project.errors.length) {
+          throw new Error(`片段语法检查未通过，已保留编辑内容。\n${project.errors.join('\n')}`);
+        }
         const historyAliases = [
           ...new Set([projectIdForSource(descriptor, normalized.files), ...(activeRepair?.historyAliases ?? [])]),
         ].filter((key) => key !== projectId);
@@ -91,8 +102,11 @@ export function createIngestActions(set: StoreSet, get: StoreGet): IngestActions
           : null;
         const blast = selectedPath ? computeBlastRadius(graph, normalized.files, selectedPath, selectedFinding) : null;
 
+        const isSnippet = descriptor.kind === 'snippet';
+        const snippetFinding = isSnippet && !retainedRepair ? audit.findings[0] : undefined;
         set({
           phase: 'ready',
+          overlay: editingSnippet && get().overlay === previous.overlay ? 'none' : get().overlay,
           source: { ...identifiedDescriptor, detail: `${normalized.files.length} 文件 · ${dependencies.length} 依赖 · 端侧解析` },
           rulePreset,
           files: normalized.files,
@@ -110,12 +124,13 @@ export function createIngestActions(set: StoreSet, get: StoreGet): IngestActions
           diagnostics,
           progress: null,
           error: null,
-          selectedPath,
+          selectedPath: snippetFinding?.file ?? selectedPath,
           selectedPackageName: null,
-          selectedFindingId: selectedFinding?.id ?? null,
-          blast,
+          selectedFindingId: snippetFinding?.id ?? selectedFinding?.id ?? null,
+          blast: snippetFinding ? computeBlastRadius(graph, normalized.files, snippetFinding.file, snippetFinding) : blast,
           tab: options.tab ?? 'defects',
-          view: options.selectPath || options.tab ? 'architecture' : bookmark?.view ?? initialView(),
+          view: isSnippet ? (retainedRepair ? 'repair' : snippetFinding ? 'risks' : 'overview')
+            : options.selectPath || options.tab ? 'architecture' : bookmark?.view ?? initialView(),
           severityFilter: bookmark?.severity ?? 'all',
           categoryFilter: bookmark?.category ?? 'all',
         });
@@ -129,13 +144,26 @@ export function createIngestActions(set: StoreSet, get: StoreGet): IngestActions
           { tone: blockerCount > 0 ? 'warn' : 'ok', key: 'ingest' },
         );
         void get().scanSupply();
-        void get().checkSemanticAvailability();
+        if (!isSnippet) void get().checkSemanticAvailability();
+        return true;
       } catch (error) {
+        if (revision !== run || get().source !== descriptor) return false;
+        const message = errorMessage(error);
+        const current = get();
         set({
-          phase: get().files.length > 0 ? 'ready' : 'error',
+          ...(lastAnalyzed ?? INITIAL),
+          phase: lastAnalyzed ? 'ready' : 'error',
+          theme: current.theme,
+          overlay: current.overlay,
           progress: null,
-          error: errorMessage(error),
+          error: message,
         });
+        if (!editingSnippet || current.overlay !== previous.overlay) {
+          notify(`分析未完成 · ${message}`, { tone: 'danger', key: 'ingest' });
+        }
+        return false;
+      } finally {
+        if (revision === run) lastAnalyzed = null;
       }
     },
 
@@ -234,6 +262,24 @@ export function createIngestActions(set: StoreSet, get: StoreGet): IngestActions
       } catch (error) {
         set({ error: errorMessage(error) });
       }
+    },
+
+    async ingestSnippet(filename, code, recheck = false) {
+      const raw = buildSnippetRawFile(code, languageForSnippetPath(filename) ?? detectSnippetLanguage(code), filename);
+      const invalid = validateSnippet(raw);
+      if (invalid) throw new Error(invalid);
+      const current = get();
+      if (recheck && (current.source?.kind !== 'snippet' || !current.repairSession || current.contractStale ||
+        current.source.projectId !== current.repairSession.projectId || current.files[0]?.path !== raw.path)) {
+        throw new Error('当前片段与修复契约不匹配，请返回修复工作台重新打开复检。');
+      }
+      const success = await get().ingestRaw(
+        { kind: 'snippet', label: `代码快检 · ${raw.path}`, detail: '本地单文件分析',
+          projectId: recheck ? current.repairSession!.projectId : snippetProjectId(raw) },
+        [raw],
+        false,
+      );
+      if (!success && get().error) throw new Error(get().error!);
     },
   };
 }

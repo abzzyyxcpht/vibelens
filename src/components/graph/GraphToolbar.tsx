@@ -8,8 +8,11 @@ import { basename } from '../../core/utils/path';
 import { Icon } from '../icons';
 
 export type GraphScope = 'all' | 'risks' | 'cycles' | 'trace';
+export type ArchitectureMode = 'graph' | 'matrix';
 
 export interface GraphToolbarProps {
+  viewMode: ArchitectureMode;
+  onViewModeChange: (mode: ArchitectureMode) => void;
   visibleNodeCount: number;
   visibleEdgeCount: number;
   cycleCount: number;
@@ -42,6 +45,8 @@ export interface GraphToolbarProps {
 
 /** 架构探索页顶栏、筛选工具条、依赖追踪栏与最小影响拆环建议条。 */
 export function GraphToolbar({
+  viewMode,
+  onViewModeChange,
   visibleNodeCount,
   visibleEdgeCount,
   cycleCount,
@@ -85,11 +90,32 @@ export function GraphToolbar({
           <Icon name="architecture" size={23} />
           <h1>架构探索</h1>
         </div>
-        <span>
-          {formatNumber(visibleNodeCount)} 个节点 · {formatNumber(visibleEdgeCount)} 条依赖
-        </span>
+        <div className="explorer-head-right">
+          <div className="mode-switch" role="group" aria-label="架构展示视图">
+            <button
+              type="button"
+              className={viewMode === 'graph' ? 'on' : ''}
+              aria-pressed={viewMode === 'graph'}
+              onClick={() => onViewModeChange('graph')}
+            >
+              拓扑图谱
+            </button>
+            <button
+              type="button"
+              className={viewMode === 'matrix' ? 'on' : ''}
+              aria-pressed={viewMode === 'matrix'}
+              onClick={() => onViewModeChange('matrix')}
+            >
+              依赖矩阵
+            </button>
+          </div>
+          <span>
+            {formatNumber(visibleNodeCount)} 个节点 · {formatNumber(visibleEdgeCount)} 条依赖
+          </span>
+        </div>
       </header>
 
+      {viewMode === 'graph' && (
       <div className="canvas-toolbar explorer-tools">
         <select
           className="category-select"
@@ -184,12 +210,13 @@ export function GraphToolbar({
           </div>
         </div>
       </div>
+      )}
 
-      {scope === 'risks' && hiddenFocusFiles > 0 && (
+      {viewMode === 'graph' && scope === 'risks' && hiddenFocusFiles > 0 && (
         <p className="trace-note">已收起 {hiddenFocusFiles} 个文件。切回完整架构可查看。</p>
       )}
 
-      {scope === 'cycles' && (
+      {viewMode === 'graph' && scope === 'cycles' && (
         <div className="cycle-break-bar" role="region" aria-label="拆环建议">
           <p className="cycle-break-caption">
             仅显示同一强连通分量内的依赖。以下为按最小波及面与逆向分层计算的优先拆环边：
@@ -227,7 +254,7 @@ export function GraphToolbar({
         </div>
       )}
 
-      {scope === 'trace' && hasOrigin && originNode && (
+      {viewMode === 'graph' && scope === 'trace' && hasOrigin && originNode && (
         <div className="trace-controls">
           <div className="trace-toolbar">
             <strong title={originNode.path}>{basename(originNode.path)}</strong>

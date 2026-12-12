@@ -1,4 +1,5 @@
 import type { HealthPassport } from '../types';
+import { describeParseCoverage } from './parseCoverage';
 
 const SANS = "'Segoe UI', 'PingFang SC', 'Microsoft YaHei', 'Noto Sans SC', sans-serif";
 const MONO = "'Cascadia Mono', 'Consolas', 'SFMono-Regular', 'Menlo', monospace";
@@ -27,7 +28,7 @@ function truncate(text: string, max: number): string {
 
 function sealColor(verdict: HealthPassport['verdict']): string {
   if (verdict === 'pass') return SEAL_OK;
-  if (verdict === 'conditional') return SEAL_WARN;
+  if (verdict === 'conditional' || verdict === 'incomplete') return SEAL_WARN;
   return SEAL_BLOCK;
 }
 
@@ -150,13 +151,28 @@ export function renderPassportSvg(passport: HealthPassport): string {
 </svg>`;
 }
 
+function markdownLabel(label: string): string {
+  return label.replace(/\s+/g, ' ').trim().replace(/[\\`*_\[\]()<>|~]/g, '\\$&');
+}
+
+export function renderPassportSummary(passport: HealthPassport, preset: string, degraded: boolean): string {
+  const scope = preset === 'security' ? '安全规则' : preset === 'deploy-ready' ? '部署规则' : '项目规则';
+  return [
+    '> **码镜 VibeLens 上线健康护照** · ' + markdownLabel(passport.label),
+    `> ${scope}扫描就绪分 **${passport.readiness} / 100** · 阻断 ${passport.blockers} · 警示 ${passport.warnings} · 风险包 ${passport.packageRisks} · 循环依赖 ${passport.cycles} 组`,
+    `> 快照 ${passport.generatedAt} · ${describeParseCoverage(passport.parseCoverage, passport.files)}${degraded ? ' · 供应链核验降级' : ''} · 构建与运行时须另行验证。`,
+  ].join('\n');
+}
+
 export function renderPassportMarkdown(passport: HealthPassport): string {
   const rows = passport.axes.map((axis) => `| ${axis.label} | ${axis.value} |`).join('\n');
-  return `# 上线健康护照 · ${passport.label}
+  return `# 上线健康护照 · ${markdownLabel(passport.label)}
 
 **综合就绪分 ${passport.readiness} / 100 · ${passport.verdictLabel}**
 
 ${passport.headline}
+
+解析范围：${describeParseCoverage(passport.parseCoverage, passport.files)}
 
 | 维度 | 分数 |
 |---|---|

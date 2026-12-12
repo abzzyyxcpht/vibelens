@@ -3,6 +3,7 @@ import { resolvePresetRuleIds } from '../core/audit/presets';
 import { ensureRulesRegistered } from '../core/audit/rules';
 import { computeBlastRadius, computePackageBlastRadius } from '../core/graph/blastRadius';
 import { computeHealthSnapshot } from '../core/health/metrics';
+import { collectParseCoverage } from '../core/health/parseCoverage';
 import { ruleRegistry } from '../core/registry';
 import type {
   ArchitectureGraph,
@@ -96,6 +97,7 @@ export function healthSnapshotFor(state: AppData, projectId = state.source?.proj
     files: state.files,
     graph: state.graph,
     findings: state.findings,
+    parseCoverage: collectParseCoverage(state.files, state.parsed),
     dependencies: state.dependencies,
     supplyDegraded: state.supplyStatus === 'offline',
     preset: state.rulePreset,

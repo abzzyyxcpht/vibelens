@@ -107,6 +107,7 @@ const RULES: AuditRule[] = [
 ];
 
 let registered = false;
+export const BUILTIN_RULE_COUNT = RULES.length;
 const IMPORTED_PACKS = new Map<string, RulePackSpec>();
 
 export function ensureRulesRegistered(): void {

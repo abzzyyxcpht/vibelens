@@ -1,4 +1,5 @@
 import { useAppStore } from '../state/store';
+import { describeParseCoverage, incompleteParse } from '../core/health/parseCoverage';
 import { OverlayShell } from './OverlayShell';
 import { diffSnapshots } from '../core/health/snapshot';
 
@@ -66,6 +67,9 @@ export function HealthOverlay() {
           <span>移除风险包 {diff ? diff.removedPackages.length : 0}</span>
         </div>
       </div>
+      {incompleteParse(after.parseCoverage, after.files) && <p className="delivery-advisory">
+        {describeParseCoverage(after.parseCoverage, after.files)}。风险数变化仅反映本次记录，修复效果仍待复核。
+      </p>}
 
       <table className="vl-diff-table">
         <thead>

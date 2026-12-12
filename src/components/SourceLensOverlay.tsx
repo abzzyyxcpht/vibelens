@@ -288,6 +288,16 @@ function CodeReader({
               )}
               <button
                 type="button"
+                className="btn tiny"
+                onClick={() => {
+                  useAppStore.getState().focusNode(file.path);
+                  setOverlay('capsule');
+                }}
+              >
+                TRAE 上下文包
+              </button>
+              <button
+                type="button"
                 className="btn tiny lens-mobile"
                 onClick={() => setMobileContext(true)}
               >

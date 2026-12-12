@@ -1,11 +1,11 @@
 import { useRef } from 'react';
 import type { ChangeEvent, InputHTMLAttributes } from 'react';
-import { SAMPLE_PROJECTS } from '../samples/manifest';
+import { DEMO_SAMPLE, SAMPLE_PROJECTS } from '../samples/manifest';
+import { BUILTIN_RULE_COUNT } from '../core/audit/rules';
 import { useAppStore } from '../state/store';
 import { bookmarkRepoTarget, recentWorkspaces } from '../state/workspaceHistory';
 import { OpticalMarkPlate } from './OpticalMarkPlate';
 import { Icon } from './icons';
-import { GUIDE_STORAGE_KEY } from './GuideOverlay';
 
 const directoryProps = {
   webkitdirectory: '',
@@ -22,15 +22,9 @@ export function EmptyWorkspace() {
   const folderRef = useRef<HTMLInputElement>(null);
   const zipRef = useRef<HTMLInputElement>(null);
 
-  const startDemo = async () => {
-    await loadSample('xss-coupling-lab');
-    let seen = false;
-    try {
-      seen = localStorage.getItem(GUIDE_STORAGE_KEY) === 'done';
-    } catch {
-      seen = false;
-    }
-    if (!seen) setOverlay('guide');
+  const startDemo = () => {
+    setOverlay('guide');
+    void loadSample(DEMO_SAMPLE, { keepGuide: true });
   };
 
   const recent = recentWorkspaces();
@@ -67,8 +61,11 @@ export function EmptyWorkspace() {
               <button className="btn" type="button" onClick={() => zipRef.current?.click()}>
                 打开 ZIP
               </button>
+              <button className="btn" type="button" onClick={() => setOverlay('paste')}>
+                粘贴代码片段
+              </button>
               <button className="btn quiet" type="button" onClick={() => void startDemo()}>
-                载入示例项目 <Icon name="arrowRight" />
+                跟随样本导览 <Icon name="arrowRight" />
               </button>
             </div>
             <span className="entry-local">
@@ -79,6 +76,24 @@ export function EmptyWorkspace() {
             <OpticalMarkPlate />
           </div>
         </section>
+        <dl className="entry-calibrations" aria-label="核心规格">
+          <div>
+            <dt>内置确定性规则</dt>
+            <dd className="mono">{BUILTIN_RULE_COUNT} 条 · 0 Key</dd>
+          </div>
+          <div>
+            <dt>多栈解析</dt>
+            <dd>JS/TS · Vue · Python · Go · CSS</dd>
+          </div>
+          <div>
+            <dt>光学透视</dt>
+            <dd>拓扑图谱 · 依赖矩阵 · 耦合象限</dd>
+          </div>
+          <div>
+            <dt>闭环交付</dt>
+            <dd className="mono">TRAE 上下文包 · 契约 · 沙盒复检</dd>
+          </div>
+        </dl>
         {recent.length > 0 && (
           <section className="recent-projects" aria-label="最近项目">
             <h2>最近项目</h2>
@@ -90,6 +105,7 @@ export function EmptyWorkspace() {
                 title={item.path ?? item.label}
                 onClick={() => {
                   if (item.kind === 'sample' && item.sampleId) void loadSample(item.sampleId);
+                  else if (item.kind === 'snippet') useAppStore.getState().setOverlay('paste');
                   else if (item.kind === 'github' && item.repo)
                     void useAppStore.getState().ingestGithubRepo(bookmarkRepoTarget(item) ?? item.repo);
                   else if (item.kind === 'zip') zipRef.current?.click();
@@ -99,14 +115,14 @@ export function EmptyWorkspace() {
               >
                 <Icon name="timeline" />
                 {item.label}
-                <small>{item.kind === 'folder' || item.kind === 'zip' ? '重新选择' : '重新分析'}</small>
+                <small>{item.kind === 'snippet' ? '重新粘贴' : item.kind === 'folder' || item.kind === 'zip' ? '重新选择' : '重新分析'}</small>
               </button>
             ))}
           </section>
         )}
         <section className="sample-library" aria-labelledby="sample-library-title">
           <h2 id="sample-library-title">样本项目</h2>
-          {SAMPLE_PROJECTS.map((sample) => (
+          {SAMPLE_PROJECTS.map((sample, index) => (
             <button
               key={sample.id}
               className="sample-project"
@@ -114,6 +130,9 @@ export function EmptyWorkspace() {
               onClick={() => void loadSample(sample.id)}
               title={sample.summary}
             >
+              <span className="sample-idx mono" aria-hidden="true">
+                {String(index + 1).padStart(2, '0')}
+              </span>
               <span className="sample-sign">
                 <Icon
                   name={
@@ -129,10 +148,14 @@ export function EmptyWorkspace() {
                 />
               </span>
               <span className="sample-name">
-                <strong>{sample.title.split(' · ')[0]}</strong>
+                <strong>{sample.title}</strong>
                 <small>{sample.stack}</small>
               </span>
-              <span className="sample-subject">{sample.focus.join('、')}</span>
+              <span className="sample-subject">
+                {sample.focus.map((tag) => (
+                  <em key={tag}>{tag}</em>
+                ))}
+              </span>
               <Icon name="arrowRight" />
             </button>
           ))}

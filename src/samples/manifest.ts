@@ -6,6 +6,8 @@ export interface SampleDescriptor {
   focus: string[];
 }
 
+export const DEMO_SAMPLE = 'xss-coupling-lab';
+
 /** 内置样本是真实多文件源码，分析结果全部由端侧 AST + 规则引擎实时计算。 */
 export const SAMPLE_PROJECTS: SampleDescriptor[] = [
   {

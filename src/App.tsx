@@ -12,7 +12,7 @@ import { AccessBar } from './components/AccessBar';
 import { ClickPulse } from './components/ClickPulse';
 import { ContextMenuHost } from './components/ContextMenu';
 import { GraphView } from './components/GraphView';
-import { GuideOverlay, GUIDE_STORAGE_KEY } from './components/GuideOverlay';
+import { GuideOverlay } from './components/GuideOverlay';
 import { HealthBanner } from './components/HealthBanner';
 import { InspectorDrawer } from './components/InspectorDrawer';
 import { StatusBar } from './components/StatusBar';
@@ -28,6 +28,8 @@ const SourceLensOverlay = lazy(() => import('./components/SourceLensOverlay').th
 const CommandPalette = lazy(() => import('./components/CommandPalette').then((module) => ({ default: module.CommandPalette })));
 const RulesDrawer = lazy(() => import('./components/RulesDrawer').then((module) => ({ default: module.RulesDrawer })));
 const SimulationPanel = lazy(() => import('./components/SimulationPanel').then((module) => ({ default: module.SimulationPanel })));
+const PasteCodeOverlay = lazy(() => import('./components/PasteCodeOverlay').then((module) => ({ default: module.PasteCodeOverlay })));
+const ContextCapsuleOverlay = lazy(() => import('./components/ContextCapsuleOverlay').then((module) => ({ default: module.ContextCapsuleOverlay })));
 const SettingsOverlay = lazy(() => import('./components/SettingsOverlay').then((module) => ({ default: module.SettingsOverlay })));
 const ShortcutHelp = lazy(() => import('./components/ShortcutHelp').then((module) => ({ default: module.ShortcutHelp })));
 const PassportOverlay = lazy(() => import('./components/PassportOverlay').then((module) => ({ default: module.PassportOverlay })));
@@ -67,7 +69,6 @@ export default function App() {
     return 400;
   });
   const bootstrapped = useRef(false);
-  const guideShown = useRef(false);
   const dragDepth = useRef(0);
   const hasProject = phase === 'ready' && files.length > 0;
 
@@ -167,8 +168,8 @@ export default function App() {
     const sample = params.get('sample') ?? hashParams.get('sample');
     if (!sample || !getSample(sample)) return;
     void loadSample(sample, {
-      selectPath: params.get('file') ?? undefined,
-      tab: parseTab(params.get('tab')),
+      selectPath: params.get('file') ?? hashParams.get('file') ?? undefined,
+      tab: parseTab(params.get('tab') ?? hashParams.get('tab')),
     });
   }, [loadSample]);
 
@@ -207,18 +208,6 @@ export default function App() {
       window.removeEventListener('drop', onDrop);
     };
   }, [ingestDrop]);
-
-  useEffect(() => {
-    if (phase !== 'ready' || guideShown.current) return;
-    guideShown.current = true;
-    let seen = false;
-    try {
-      seen = localStorage.getItem(GUIDE_STORAGE_KEY) === 'done';
-    } catch {
-      seen = false;
-    }
-    if (!seen) setOverlay('guide');
-  }, [phase, setOverlay]);
 
   return (
     <div
@@ -306,6 +295,8 @@ export default function App() {
       {overlay === 'source' && <SourceLensOverlay />}
       {overlay === 'settings' && <SettingsOverlay />}
       {overlay === 'simulate' && <SimulationPanel />}
+      {(overlay === 'paste' || overlay === 'paste-recheck') && <PasteCodeOverlay recheck={overlay === 'paste-recheck'} />}
+      {overlay === 'capsule' && <ContextCapsuleOverlay />}
       {overlay === 'shortcuts' && <ShortcutHelp />}
       </Suspense>
       {dragging && (
