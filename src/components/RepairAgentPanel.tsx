@@ -4,12 +4,19 @@ import {
   extractPatchesFromReply,
   runDeterministicRepairAgent,
   validateAgentPatch,
-  type PatchGuardStatus,
   type ValidatedAgentPatch,
 } from '../core/agent/patchEngine';
 import { getRepairAgent, REPAIR_AGENTS, type RepairAgentId } from '../core/agent/personas';
 import { isProviderReady, providerSummaryLabel } from '../core/agent/providers';
+import {
+  buildRealToolTrace,
+  computeAgentContextBudget,
+  type AgentExecutionMode,
+  type AgentToolStep,
+  type SlashCommandSpec,
+} from '../core/agent/workbench';
 import { aggregateBlastRadius } from '../core/graph/blastRadius';
+import { projectFixImpact } from '../core/health/projection';
 import { buildSourceZip, downloadBlob } from '../core/ingest/download';
 import { sendAgentChat, type AgentChatMessage } from '../core/providers/agentClient';
 import { safeFileName } from '../lib/export';
@@ -17,33 +24,32 @@ import { useAppStore } from '../state/store';
 import type { AgentPatchApplySummary } from '../state/storeTypes';
 import { notify } from '../state/toast';
 import { Icon } from './icons';
+import { AgentComposer } from './repair/AgentComposer';
+import { AgentTraceCard } from './repair/AgentTraceCard';
+import { VisualDiffWorkbench } from './repair/VisualDiffWorkbench';
+import '../styles/repair-agent.css';
 
 interface ConversationTurn {
   id: string;
   role: 'user' | 'assistant';
   agentId: RepairAgentId;
+  execMode: AgentExecutionMode;
   text: string;
   reasoning?: string;
   sourceLabel?: string;
   latencyMs?: number;
-  patches?: ValidatedAgentPatch[];
-  appliedSummary?: AgentPatchApplySummary | null;
+  steps?: AgentToolStep[];
+  patchCount?: number;
 }
 
-const GUARD_LABEL: Record<PatchGuardStatus, string> = {
-  safe: '守界通过',
-  'blocked-frozen': '护栏拦截 · 冻结文件',
-  'blocked-scope': '护栏拦截 · 超出靶点',
-  'blocked-unsafe': '二次审计拦截',
-  mismatch: '源码行未匹配',
-};
-
-/** 修复工作台内置多角色智能体对话 + 护栏防火墙 + 可视化 Diff 应用与实时复扫闭环。 */
-export function RepairAgentPanel() {
+export function RepairAgentPanel({ onCompileContract }: { onCompileContract: () => void }) {
   const source = useAppStore((state) => state.source);
   const files = useAppStore((state) => state.files);
   const graph = useAppStore((state) => state.graph);
   const findings = useAppStore((state) => state.findings);
+  const dependencies = useAppStore((state) => state.dependencies);
+  const supplyStatus = useAppStore((state) => state.supplyStatus);
+  const rulePreset = useAppStore((state) => state.rulePreset);
   const checkedIds = useAppStore((state) => state.checkedIds);
   const session = useAppStore((state) => state.repairSession);
   const stale = useAppStore((state) => state.contractStale);
@@ -51,17 +57,25 @@ export function RepairAgentPanel() {
   const modelConfig = useAppStore((state) => state.modelConfig);
   const openSettings = useAppStore((state) => state.openSettings);
   const openSource = useAppStore((state) => state.openSource);
+  const setOverlay = useAppStore((state) => state.setOverlay);
   const setView = useAppStore((state) => state.setView);
+  const setChecked = useAppStore((state) => state.setChecked);
   const applyAgentPatches = useAppStore((state) => state.applyAgentPatches);
   const revertSandboxPatch = useAppStore((state) => state.revertSandboxPatch);
 
   const [agentId, setAgentId] = useState<RepairAgentId>('surgeon');
+  const [execMode, setExecMode] = useState<AgentExecutionMode>('review');
   const [input, setInput] = useState('');
+  const [attachedPaths, setAttachedPaths] = useState<string[]>([]);
   const [turns, setTurns] = useState<ConversationTurn[]>([]);
+  const [activePatches, setActivePatches] = useState<ValidatedAgentPatch[]>([]);
   const [selectedPatchIds, setSelectedPatchIds] = useState<Record<string, boolean>>({});
+  const [lastApplySummary, setLastApplySummary] = useState<AgentPatchApplySummary | null>(null);
   const [sending, setSending] = useState(false);
-  const [applyingTurnId, setApplyingTurnId] = useState<string | null>(null);
+  const [applying, setApplying] = useState(false);
   const turnSeq = useRef(0);
+  const abortRef = useRef<AbortController | null>(null);
+  const streamRef = useRef<HTMLDivElement>(null);
 
   const persona = getRepairAgent(agentId);
   const externalReady = isProviderReady(modelConfig);
@@ -75,72 +89,138 @@ export function RepairAgentPanel() {
     return findings.filter((item) => item.severity === 'blocker').slice(0, 6);
   }, [session, stale, checkedIds, findings]);
 
-  const scope = useMemo(() => {
+  const scopeData = useMemo(() => {
     if (session && !stale && session.scope) {
       return {
-        targets: new Set(session.scope.targets.map((item) => item.path)),
-        frozen: new Set(session.scope.frozen.map((item) => item.path)),
+        targets: session.scope.targets,
+        frozen: session.scope.frozen,
       };
     }
     const agg = aggregateBlastRadius(selectedFindings, graph, files);
-    return {
-      targets: new Set(agg.targets.map((item) => item.path)),
-      frozen: new Set(agg.frozen.map((item) => item.path)),
-    };
+    return { targets: agg.targets, frozen: agg.frozen };
   }, [session, stale, selectedFindings, graph, files]);
 
-  const totalProposedSafe = useMemo(
-    () =>
-      turns.reduce(
-        (sum, turn) => sum + (turn.patches?.filter((p) => p.status === 'safe').length ?? 0),
-        0,
-      ),
-    [turns],
-  );
-  const totalBlocked = useMemo(
-    () =>
-      turns.reduce(
-        (sum, turn) => sum + (turn.patches?.filter((p) => p.status !== 'safe').length ?? 0),
-        0,
-      ),
-    [turns],
+  const targetSet = useMemo(() => new Set(scopeData.targets.map((item) => item.path)), [scopeData.targets]);
+  const frozenSet = useMemo(() => new Set(scopeData.frozen.map((item) => item.path)), [scopeData.frozen]);
+
+  const validAttached = useMemo(
+    () => attachedPaths.filter((path) => files.some((item) => item.path === path)),
+    [attachedPaths, files],
   );
 
-  const pipelineStep = sandboxPatch
-    ? 4
-    : totalProposedSafe > 0
-      ? 3
-      : turns.length > 0
-        ? 2
-        : selectedFindings.length > 0
-          ? 1
-          : 0;
+  const contextBudget = useMemo(
+    () =>
+      computeAgentContextBudget({
+        files,
+        selectedFindings,
+        attachedPaths: validAttached,
+        targetPaths: scopeData.targets.map((item) => item.path),
+      }),
+    [files, selectedFindings, validAttached, scopeData.targets],
+  );
+
+  const projectedScore = useMemo(() => {
+    if (selectedFindings.length === 0 || files.length === 0) return null;
+    const projection = projectFixImpact(
+      {
+        label: source?.label ?? '当前项目',
+        files,
+        graph,
+        findings,
+        dependencies,
+        supplyDegraded: supplyStatus === 'offline',
+        preset: rulePreset,
+      },
+      selectedFindings.map((item) => item.id),
+    );
+    return {
+      before: projection.before,
+      after: projection.after,
+      blockersCleared: projection.blockersCleared,
+    };
+  }, [selectedFindings, files, source?.label, graph, findings, dependencies, supplyStatus, rulePreset]);
+
+  const scrollStreamBottom = () => {
+    requestAnimationFrame(() => {
+      if (streamRef.current) {
+        streamRef.current.scrollTop = streamRef.current.scrollHeight;
+      }
+    });
+  };
+
+  const toggleAttach = (path: string) => {
+    setAttachedPaths((prev) => (prev.includes(path) ? prev.filter((item) => item !== path) : [...prev, path]));
+  };
 
   const togglePatch = (patchId: string) => {
     setSelectedPatchIds((prev) => ({ ...prev, [patchId]: !prev[patchId] }));
+  };
+
+  const selectAllSafe = (checked: boolean) => {
+    setSelectedPatchIds(() => {
+      const next: Record<string, boolean> = {};
+      for (const patch of activePatches) {
+        if (patch.status === 'safe') next[patch.id] = checked;
+      }
+      return next;
+    });
+  };
+
+  const stopGeneration = () => {
+    abortRef.current?.abort();
+    abortRef.current = null;
+    setSending(false);
+    notify('已停止当前智能体响应', { tone: 'neutral', key: 'agent-stop' });
+  };
+
+  const handleSlashAction = (cmd: SlashCommandSpec) => {
+    if (cmd.actionId === 'open-capsule') {
+      setOverlay('capsule');
+    } else if (cmd.actionId === 'compile-contract') {
+      onCompileContract();
+    } else if (cmd.actionId === 'open-model') {
+      openSettings('model');
+    }
   };
 
   const sendMessage = async (promptText: string, forceDeterministic = false) => {
     const clean = promptText.trim();
     if (!clean || sending) return;
     setInput('');
-    const userTurnId = `turn-${++turnSeq.current}`;
     const userTurn: ConversationTurn = {
-      id: userTurnId,
+      id: `turn-${++turnSeq.current}`,
       role: 'user',
       agentId,
+      execMode,
       text: clean,
     };
     const nextTurns = [...turns, userTurn];
     setTurns(nextTurns);
     setSending(true);
+    scrollStreamBottom();
+
+    const controller = new AbortController();
+    abortRef.current = controller;
 
     try {
       let replyText = '';
       let reasoning: string | undefined;
-      let sourceLabel = '确定性修复引擎';
+      let sourceLabel = '内置确定性手术引擎';
       let latencyMs: number | undefined;
       let validatedPatches: ValidatedAgentPatch[] = [];
+      let modelInfo: { label: string; latencyMs: number; fallback?: boolean } | undefined;
+
+      const attachedBlock =
+        validAttached.length > 0
+          ? '\n\n显式挂载文件源码：\n' +
+            validAttached
+              .map((path) => {
+                const file = files.find((item) => item.path === path);
+                return file ? `### ${path}\n${file.content.slice(0, 3500)}` : '';
+              })
+              .filter(Boolean)
+              .join('\n\n')
+          : '';
 
       if (externalReady && !forceDeterministic) {
         const { system, contextBlock } = buildRepairAgentPrompt({
@@ -150,35 +230,49 @@ export function RepairAgentPanel() {
           selectedFindings,
           files,
           graph,
-          allowedTargets: [...scope.targets],
-          frozenPaths: [...scope.frozen],
+          allowedTargets: [...targetSet],
+          frozenPaths: [...frozenSet],
         });
+        const modeDirective =
+          execMode === 'plan'
+            ? '\n当前处于「审慎规划 Plan」模式：只输出根因分析、影响范围与分步计划，不要输出 vibelens-patch 代码块。'
+            : '\n当前允许输出最小且严格守界的 vibelens-patch 代码块。';
         const history: AgentChatMessage[] = nextTurns.slice(-6).map((item) => ({
           role: item.role,
           content: item.text,
         }));
         const chatMessages: AgentChatMessage[] = [
-          { role: 'system', content: `${system}\n\n${contextBlock}` },
+          { role: 'system', content: `${system}${modeDirective}\n\n${contextBlock}${attachedBlock}` },
           ...history,
         ];
 
+        const started = performance.now();
         try {
-          const response = await sendAgentChat(modelConfig, chatMessages);
+          const response = await sendAgentChat(modelConfig, chatMessages, controller.signal);
           const extracted = extractPatchesFromReply(response.content);
           replyText = extracted.cleanText;
           reasoning = response.reasoning;
           sourceLabel = `${response.model}（${response.transport === 'proxy' ? '中继' : '直连'}）`;
           latencyMs = response.latencyMs;
-          validatedPatches = extracted.patches.map((raw, idx) =>
-            validateAgentPatch(
-              raw,
-              { files, allowedTargets: scope.targets, frozenPaths: scope.frozen },
-              turnSeq.current * 100 + idx,
-            ),
-          );
+          modelInfo = { label: response.model, latencyMs: response.latencyMs };
+          if (execMode !== 'plan') {
+            validatedPatches = extracted.patches.map((raw, idx) =>
+              validateAgentPatch(
+                raw,
+                { files, allowedTargets: targetSet, frozenPaths: frozenSet },
+                turnSeq.current * 100 + idx,
+              ),
+            );
+          }
         } catch (caught) {
+          if (controller.signal.aborted) return;
           const reason = caught instanceof Error ? caught.message : '模型请求失败';
-          notify(`${reason}，已自动回退至内置确定性修复引擎`, { tone: 'warn', key: 'agent-fallback' });
+          notify(`${reason}，已自动回退至内置手术引擎`, { tone: 'warn', key: 'agent-fallback' });
+          modelInfo = {
+            label: modelConfig.model || '外部模型',
+            latencyMs: Math.round(performance.now() - started),
+            fallback: true,
+          };
           const fallback = runDeterministicRepairAgent({
             agentId,
             userPrompt: clean,
@@ -186,11 +280,11 @@ export function RepairAgentPanel() {
             allFindings: findings,
             files,
             graph,
-            allowedTargets: scope.targets,
-            frozenPaths: scope.frozen,
+            allowedTargets: targetSet,
+            frozenPaths: frozenSet,
           });
           replyText = `${fallback.text}\n\n（说明：外部模型暂未连通 — ${reason}）`;
-          validatedPatches = fallback.patches;
+          validatedPatches = execMode === 'plan' ? [] : fallback.patches;
         }
       } else {
         const deterministic = runDeterministicRepairAgent({
@@ -200,55 +294,114 @@ export function RepairAgentPanel() {
           allFindings: findings,
           files,
           graph,
-          allowedTargets: scope.targets,
-          frozenPaths: scope.frozen,
+          allowedTargets: targetSet,
+          frozenPaths: frozenSet,
         });
         replyText = deterministic.text;
-        validatedPatches = deterministic.patches;
+        validatedPatches = execMode === 'plan' ? [] : deterministic.patches;
+      }
+
+      const steps: AgentToolStep[] = buildRealToolTrace({
+        graph,
+        filesCount: files.length,
+        selectedFindings,
+        targetCount: targetSet.size,
+        frozenCount: frozenSet.size,
+        patches: validatedPatches,
+        modelInfo,
+        execMode,
+      });
+
+      if (validatedPatches.length > 0) {
+        setActivePatches(validatedPatches);
+        const approvedMap: Record<string, boolean> = {};
+        for (const patch of validatedPatches) {
+          if (patch.status === 'safe') approvedMap[patch.id] = true;
+        }
+        setSelectedPatchIds(approvedMap);
+        setLastApplySummary(null);
+      }
+
+      // 沙盒自修模式（Auto）：自动应用守界通过的补丁并把真实复扫结果记入工具轨迹！
+      if (execMode === 'auto') {
+        const safe = validatedPatches.filter((item) => item.status === 'safe');
+        if (safe.length > 0) {
+          const startedVerify = performance.now();
+          const summary = await applyAgentPatches(safe);
+          if (summary) {
+            setLastApplySummary(summary);
+            steps.push({
+              id: 'verify',
+              tool: 'verify_rescan',
+              argsSummary: `applied=${summary.appliedCount}, blockers=${summary.beforeBlockers}->${summary.afterBlockers}, frozen_drift=0`,
+              status: 'ok',
+              durationMs: Math.max(1, Math.round(performance.now() - startedVerify)),
+              detail: `已自动应用 ${summary.appliedCount} 处守界补丁并完成全量 AST 复扫，阻断 ${summary.beforeBlockers} → ${summary.afterBlockers}，冻结文件零改动。`,
+            });
+          }
+        }
       }
 
       const assistantTurn: ConversationTurn = {
         id: `turn-${++turnSeq.current}`,
         role: 'assistant',
         agentId,
+        execMode,
         text: replyText,
         reasoning,
         sourceLabel,
         latencyMs,
-        patches: validatedPatches,
+        steps,
+        patchCount: validatedPatches.length,
       };
       setTurns((prev) => [...prev, assistantTurn]);
-      if (validatedPatches.length > 0) {
-        setSelectedPatchIds((prev) => {
-          const updated = { ...prev };
-          for (const patch of validatedPatches) {
-            if (patch.status === 'safe') updated[patch.id] = true;
-          }
-          return updated;
-        });
-      }
+      scrollStreamBottom();
     } finally {
+      abortRef.current = null;
       setSending(false);
     }
   };
 
-  const applyTurnPatches = async (turn: ConversationTurn) => {
-    if (!turn.patches || applyingTurnId) return;
-    const picked = turn.patches.filter((p) => p.status === 'safe' && selectedPatchIds[p.id]);
+  const applySelected = async () => {
+    if (applying) return;
+    const picked = activePatches.filter((item) => item.status === 'safe' && selectedPatchIds[item.id]);
     if (picked.length === 0) {
-      notify('请先勾选至少一条守界通过的补丁', { tone: 'warn', key: 'agent-patch' });
+      notify('请先在右侧变更审查中批准至少一条守界补丁', { tone: 'warn', key: 'agent-patch' });
       return;
     }
-    setApplyingTurnId(turn.id);
+    setApplying(true);
+    const started = performance.now();
     try {
       const summary = await applyAgentPatches(picked);
       if (summary) {
-        setTurns((prev) =>
-          prev.map((item) => (item.id === turn.id ? { ...item, appliedSummary: summary } : item)),
-        );
+        setLastApplySummary(summary);
+        const verifyTurn: ConversationTurn = {
+          id: `turn-${++turnSeq.current}`,
+          role: 'assistant',
+          agentId,
+          execMode,
+          text: `已将你批准的 ${summary.appliedCount} 处守界补丁应用至工作区并完成真实 AST 重扫：阻断风险 ${summary.beforeBlockers} → ${summary.afterBlockers}${
+            summary.beforeScore !== null && summary.afterScore !== null
+              ? `，就绪分 ${summary.beforeScore} → ${summary.afterScore}`
+              : ''
+          }，冻结白名单文件 0 改动。`,
+          sourceLabel: '沙盒复扫验证',
+          steps: [
+            {
+              id: 'apply-verify',
+              tool: 'apply_and_rescan',
+              argsSummary: `applied=${summary.appliedCount}, files=${summary.touchedPaths.length}, frozen_drift=0`,
+              status: 'ok',
+              durationMs: Math.max(1, Math.round(performance.now() - started)),
+              detail: `涉及文件：${summary.touchedPaths.join('、')}。可前往右侧导出修补源码 ZIP 或在源码显微镜查看红绿对照。`,
+            },
+          ],
+        };
+        setTurns((prev) => [...prev, verifyTurn]);
+        scrollStreamBottom();
       }
     } finally {
-      setApplyingTurnId(null);
+      setApplying(false);
     }
   };
 
@@ -263,321 +416,202 @@ export function RepairAgentPanel() {
   };
 
   return (
-    <section className="agent-workbench" aria-label="智能体可视化修复工作台">
-      <ol className="repair-pipeline" aria-label="可视化修复流水线">
-        {[
-          { step: '01', label: '圈定靶点', meta: `${selectedFindings.length} 风险 · ${scope.targets.size} 文件` },
-          { step: '02', label: '智能体方案', meta: persona.name },
-          {
-            step: '03',
-            label: '护栏与 Diff',
-            meta: totalProposedSafe > 0 ? `${totalProposedSafe} 守界 / ${totalBlocked} 拦截` : '待生成补丁',
-          },
-          {
-            step: '04',
-            label: '应用与复扫',
-            meta: sandboxPatch ? `已应用 ${sandboxPatch.applied.length} 处` : '待执行',
-          },
-        ].map((node, index) => {
-          const state =
-            pipelineStep > index + 1 ? 'done' : pipelineStep === index + 1 ? 'active' : 'idle';
-          return (
-            <li key={node.step} className={`pipeline-node ${state}`}>
-              <span className="pipeline-idx mono">{node.step}</span>
-              <div>
-                <strong>{node.label}</strong>
-                <span className="mono">{node.meta}</span>
-              </div>
-            </li>
-          );
-        })}
-      </ol>
-
-      <div className="agent-bar">
-        <div className="agent-personas" role="radiogroup" aria-label="选择修复智能体角色">
-          {REPAIR_AGENTS.map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              role="radio"
-              aria-checked={agentId === item.id}
-              className={`agent-persona${agentId === item.id ? ' active' : ''}`}
-              onClick={() => setAgentId(item.id)}
-            >
-              <span className="agent-persona-top">
+    <section className="agent-workbench agent-ide" aria-label="智能体可视化修复工作台">
+      <div className="agent-chat-pane">
+        <div className="agent-hud">
+          <div className="agent-role-rail" role="radiogroup" aria-label="选择修复智能体角色">
+            {REPAIR_AGENTS.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                role="radio"
+                aria-checked={agentId === item.id}
+                className={`agent-role-pill${agentId === item.id ? ' active' : ''}`}
+                title={item.summary}
+                onClick={() => setAgentId(item.id)}
+              >
+                <span className="agent-role-dot" aria-hidden="true" />
                 <strong>{item.name}</strong>
-                <em>{item.tag}</em>
-              </span>
-              <small>{item.role}</small>
-            </button>
-          ))}
-        </div>
-
-        <div className="agent-provider-bar">
-          <div className="agent-provider-info">
-            <span className={`agent-provider-dot${externalReady ? ' on' : ''}`} aria-hidden="true" />
-            <span className="mono">{providerLabel}</span>
-          </div>
-          <button
-            type="button"
-            className="btn tiny"
-            onClick={() => openSettings('model')}
-          >
-            配置模型供应商
-          </button>
-        </div>
-      </div>
-
-      {sandboxPatch && (
-        <div className="agent-sandbox-strip" role="status">
-          <span>
-            可视化修复已生效：修改 <b className="mono">{sandboxPatch.applied.length}</b> 处（
-            <b className="mono">{sandboxPatch.touchedPaths.length}</b> 个靶点），冻结文件零改动。
-          </span>
-          <div className="agent-sandbox-actions">
-            {sandboxPatch.touchedPaths[0] && (
-              <button
-                type="button"
-                className="btn tiny"
-                onClick={() => openSource(sandboxPatch.touchedPaths[0])}
-              >
-                源码红绿对照
+                <span>{item.tag}</span>
               </button>
-            )}
-            <button type="button" className="btn tiny" onClick={downloadPatchedZip}>
-              <Icon name="download" size={13} />
-              导出修补源码 ZIP
-            </button>
+            ))}
+          </div>
+          {turns.length > 0 && (
             <button
               type="button"
-              className="btn tiny quiet"
-              onClick={() => void revertSandboxPatch()}
+              className="text-btn"
+              disabled={sending}
+              onClick={() => {
+                setTurns([]);
+                setActivePatches([]);
+                setSelectedPatchIds({});
+                setLastApplySummary(null);
+              }}
             >
-              撤销修补
+              新建会话
             </button>
-          </div>
+          )}
         </div>
-      )}
 
-      <div className="agent-stream" role="log" aria-live="polite" aria-label="智能体对话与补丁记录">
-        {turns.length === 0 ? (
-          <div className="agent-welcome">
-            <div className="agent-welcome-head">
-              <strong>{persona.name}已就绪</strong>
-              <span>{persona.summary}</span>
-            </div>
-            <p className="agent-welcome-scope">
-              当前工作边界：目标风险 <b className="mono">{selectedFindings.length}</b> 条 · 允许修改{' '}
-              <b className="mono">{scope.targets.size}</b> 个文件 · 冻结保护{' '}
-              <b className="mono">{scope.frozen.size}</b> 个文件。所有补丁在应用前均经护栏防火墙校验。
-            </p>
-            <div className="agent-welcome-actions">
-              <button
-                type="button"
-                className="btn primary"
-                disabled={sending || files.length === 0}
-                onClick={() => void sendMessage(persona.quickPrompts[0])}
-              >
-                <Icon name="zap" size={14} />
-                生成可视化修复方案
-              </button>
-              {findings.length === 0 && (
-                <button type="button" className="btn" onClick={() => setView('architecture')}>
-                  查看架构与矩阵
-                </button>
-              )}
-            </div>
-            <div className="agent-quick-list" aria-label="快捷指令">
-              {persona.quickPrompts.map((prompt) => (
-                <button
-                  key={prompt}
-                  type="button"
-                  className="agent-quick-chip"
-                  disabled={sending}
-                  onClick={() => void sendMessage(prompt)}
-                >
-                  {prompt}
-                </button>
-              ))}
-            </div>
-          </div>
-        ) : (
-          turns.map((turn) => {
-            const turnAgent = getRepairAgent(turn.agentId);
-            const patches = turn.patches ?? [];
-            const safePatches = patches.filter((p) => p.status === 'safe');
-            const checkedCount = safePatches.filter((p) => selectedPatchIds[p.id]).length;
-
-            return (
-              <article key={turn.id} className={`agent-turn ${turn.role}`}>
-                <header className="agent-turn-head">
-                  <strong>{turn.role === 'user' ? '你的指令' : turnAgent.name}</strong>
-                  {turn.sourceLabel && (
-                    <span className="agent-turn-meta mono">
-                      {turn.sourceLabel}
-                      {turn.latencyMs ? ` · ${turn.latencyMs}ms` : ''}
-                    </span>
-                  )}
-                </header>
-
-                {turn.reasoning && (
-                  <details className="agent-reasoning">
-                    <summary>查看模型推理过程</summary>
-                    <pre>{turn.reasoning}</pre>
-                  </details>
-                )}
-
-                <div className="agent-turn-text">
-                  {turn.text.split(/\n{2,}/).map((para, idx) => (
-                    <p key={idx}>{para}</p>
-                  ))}
+        <div className="agent-chat-scroll" ref={streamRef} role="log" aria-live="polite" aria-label="智能体执行流">
+          {turns.length === 0 ? (
+            <div className="agent-hero">
+              <div className="agent-hero-kicker mono">
+                SURGICAL CODING AGENT · {persona.role.toUpperCase()}
+              </div>
+              <h2>{persona.name}已就位</h2>
+              <p>{persona.summary}</p>
+              <dl className="agent-hero-metrics">
+                <div>
+                  <dt>目标风险</dt>
+                  <dd className="mono">{selectedFindings.length} 条</dd>
                 </div>
-
-                {patches.length > 0 && (
-                  <div className="agent-patches">
-                    <div className="agent-patches-head">
-                      <span>
-                        可视化补丁队列（<b className="mono">{safePatches.length}</b> 份守界通过
-                        {patches.length - safePatches.length > 0
-                          ? ` · ${patches.length - safePatches.length} 份已拦截`
-                          : ''}
-                        ）
+                <div>
+                  <dt>允许靶点</dt>
+                  <dd className="mono">{scopeData.targets.length} 文件</dd>
+                </div>
+                <div>
+                  <dt>冻结护栏</dt>
+                  <dd className="mono">{scopeData.frozen.length} 只读</dd>
+                </div>
+                <div>
+                  <dt>上下文切片</dt>
+                  <dd className="mono">
+                    {contextBudget.savedPercent > 0 ? `省 ${contextBudget.savedPercent}%` : `${contextBudget.activeTokens} tok`}
+                  </dd>
+                </div>
+              </dl>
+              <div className="agent-hero-cta">
+                <button
+                  type="button"
+                  className="btn primary"
+                  disabled={sending || files.length === 0}
+                  onClick={() => void sendMessage(persona.quickPrompts[0])}
+                >
+                  <Icon name="zap" size={14} />
+                  生成可视化修复方案
+                </button>
+                <button
+                  type="button"
+                  className="btn"
+                  onClick={() => setOverlay('capsule')}
+                >
+                  打开 TRAE 上下文包
+                </button>
+              </div>
+              <div className="agent-hero-prompts" aria-label="常用工程指令">
+                {persona.quickPrompts.map((prompt) => (
+                  <button
+                    key={prompt}
+                    type="button"
+                    className="agent-prompt-row"
+                    disabled={sending}
+                    onClick={() => void sendMessage(prompt)}
+                  >
+                    <span className="mono">›</span>
+                    <span>{prompt}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          ) : (
+            <div className="agent-timeline">
+              {turns.map((turn, index) => {
+                const turnAgent = getRepairAgent(turn.agentId);
+                const isLatest = index === turns.length - 1;
+                return (
+                  <article key={turn.id} className={`agent-msg ${turn.role}`}>
+                    <header className="agent-msg-head">
+                      <span className="agent-msg-who">
+                        {turn.role === 'user' ? '指令' : turnAgent.name}
                       </span>
-                      {safePatches.length > 0 && (
-                        <button
-                          type="button"
-                          className="btn primary tiny"
-                          disabled={checkedCount === 0 || applyingTurnId !== null}
-                          onClick={() => void applyTurnPatches(turn)}
-                        >
-                          {applyingTurnId === turn.id
-                            ? '正在应用并复扫…'
-                            : `应用选中补丁并复扫（${checkedCount}）`}
-                        </button>
+                      {turn.sourceLabel && (
+                        <span className="agent-msg-meta mono">
+                          {turn.sourceLabel}
+                          {turn.latencyMs ? ` · ${turn.latencyMs}ms` : ''}
+                        </span>
                       )}
+                    </header>
+
+                    {turn.steps && turn.steps.length > 0 && (
+                      <AgentTraceCard steps={turn.steps} defaultOpen={isLatest} />
+                    )}
+
+                    {turn.reasoning && (
+                      <details className="agent-reasoning">
+                        <summary>模型推理链路</summary>
+                        <pre>{turn.reasoning}</pre>
+                      </details>
+                    )}
+
+                    <div className="agent-msg-body">
+                      {turn.text.split(/\n{2,}/).map((para, idx) => (
+                        <p key={idx}>{para}</p>
+                      ))}
                     </div>
 
-                    {patches.map((patch) => {
-                      const canApply = patch.status === 'safe';
-                      return (
-                        <div
-                          key={patch.id}
-                          className={`agent-patch-card state-${patch.status}`}
-                        >
-                          <div className="agent-patch-top">
-                            <label className="agent-patch-check">
-                              <input
-                                type="checkbox"
-                                disabled={!canApply}
-                                checked={canApply && Boolean(selectedPatchIds[patch.id])}
-                                onChange={() => togglePatch(patch.id)}
-                              />
-                              <span className="mono">{patch.ruleId}</span>
-                              <strong>{patch.title}</strong>
-                            </label>
-                            <div className="agent-patch-tail">
-                              <span className={`guard-stamp state-${patch.status}`}>
-                                {GUARD_LABEL[patch.status]}
-                              </span>
-                              <button
-                                type="button"
-                                className="text-btn mono"
-                                onClick={() => openSource(patch.file, patch.line)}
-                              >
-                                {patch.file}:{patch.line}
-                              </button>
-                            </div>
-                          </div>
-                          <p className="agent-patch-note">{patch.status === 'safe' ? patch.rationale : patch.guardNote}</p>
-                          <div className="agent-diff-box mono" aria-label={`${patch.file} 可视化差异`}>
-                            {patch.diffRows.map((row, idx) => (
-                              <div key={idx} className={`agent-diff-line ${row.kind}`}>
-                                <span className="agent-diff-no">{row.lineNumber}</span>
-                                <span className="agent-diff-sign">
-                                  {row.kind === 'del' ? '−' : row.kind === 'add' ? '+' : ' '}
-                                </span>
-                                <span className="agent-diff-code">{row.text || ' '}</span>
-                              </div>
-                            ))}
-                          </div>
-                        </div>
-                      );
-                    })}
-
-                    {turn.appliedSummary && (
-                      <div className="agent-apply-summary" role="status">
-                        <strong>复扫验证完成</strong>
-                        <span className="mono">
-                          已应用 {turn.appliedSummary.appliedCount} 处补丁 · 阻断{' '}
-                          {turn.appliedSummary.beforeBlockers} → {turn.appliedSummary.afterBlockers}
-                          {turn.appliedSummary.beforeScore !== null && turn.appliedSummary.afterScore !== null
-                            ? ` · 就绪分 ${turn.appliedSummary.beforeScore} → ${turn.appliedSummary.afterScore}`
-                            : ''}
-                        </span>
+                    {turn.patchCount !== undefined && turn.patchCount > 0 && (
+                      <div className="agent-msg-sync mono">
+                        已同步 {turn.patchCount} 份变更至右侧深石墨 Diff 工作台 →
                       </div>
                     )}
-                  </div>
-                )}
-              </article>
-            );
-          })
-        )}
+                  </article>
+                );
+              })}
+
+              {sending && (
+                <div className="agent-running" role="status">
+                  <span className="agent-running-dot" aria-hidden="true" />
+                  <span>{persona.name} 正在检索 AST 依赖、构造补丁并运行护栏防火墙…</span>
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+
+        <AgentComposer
+          value={input}
+          onChange={setInput}
+          onSubmit={(text) => void sendMessage(text)}
+          onSlashAction={handleSlashAction}
+          onStop={stopGeneration}
+          sending={sending}
+          personaName={persona.name}
+          execMode={execMode}
+          onExecModeChange={setExecMode}
+          files={files}
+          attachedPaths={validAttached}
+          onToggleAttach={toggleAttach}
+          contextBudget={{ activeTokens: contextBudget.activeTokens, savedPercent: contextBudget.savedPercent }}
+          providerLabel={providerLabel}
+          providerReady={externalReady}
+          onOpenModelSettings={() => openSettings('model')}
+        />
       </div>
 
-      <form
-        className="agent-composer"
-        onSubmit={(event) => {
-          event.preventDefault();
-          void sendMessage(input);
-        }}
-      >
-        <textarea
-          value={input}
-          rows={2}
-          aria-label="向修复智能体发送指令"
-          placeholder={`向「${persona.name}」提问或要求生成补丁（Ctrl / ⌘ + Enter 发送）`}
-          onChange={(event) => setInput(event.target.value)}
-          onKeyDown={(event) => {
-            if ((event.ctrlKey || event.metaKey) && event.key === 'Enter') {
-              event.preventDefault();
-              void sendMessage(input);
-            }
-          }}
-        />
-        <div className="agent-composer-foot">
-          <div className="agent-composer-chips">
-            <button
-              type="button"
-              className="btn tiny quiet"
-              disabled={sending || files.length === 0}
-              onClick={() => void sendMessage(persona.quickPrompts[0], true)}
-              title="使用内置确定性引擎即时生成当前靶点的可视化最小补丁"
-            >
-              快速生成可视化补丁
-            </button>
-            {turns.length > 0 && (
-              <button
-                type="button"
-                className="btn tiny quiet"
-                disabled={sending}
-                onClick={() => {
-                  setTurns([]);
-                  setSelectedPatchIds({});
-                }}
-              >
-                清空对话
-              </button>
-            )}
-          </div>
-          <button
-            type="submit"
-            className="btn primary"
-            disabled={sending || !input.trim()}
-          >
-            {sending ? '智能体分析中…' : '发送指令'}
-          </button>
-        </div>
-      </form>
+      <VisualDiffWorkbench
+        projectLabel={source?.label ?? 'vibelens'}
+        patches={activePatches}
+        selectedPatchIds={selectedPatchIds}
+        onTogglePatch={togglePatch}
+        onSelectAllSafe={selectAllSafe}
+        onApplySelected={() => void applySelected()}
+        onGenerateQuickFix={() => void sendMessage(persona.quickPrompts[0])}
+        onOpenSource={openSource}
+        onDownloadZip={downloadPatchedZip}
+        onRevertSandbox={() => void revertSandboxPatch()}
+        onGoRisks={() => setView('risks')}
+        onToggleFinding={(id, checked) => setChecked([id], checked)}
+        applying={applying}
+        sending={sending}
+        sandboxPatch={sandboxPatch}
+        lastApplySummary={lastApplySummary}
+        targetPaths={scopeData.targets}
+        frozenPaths={scopeData.frozen}
+        targetFindings={selectedFindings}
+        checkedFindingIds={checkedIds}
+        projectedScore={projectedScore}
+      />
     </section>
   );
 }

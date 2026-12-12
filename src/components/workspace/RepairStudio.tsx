@@ -73,15 +73,26 @@ export function RepairStudio() {
           </button>
         </div>
       </header>
-      <div className="delivery-workspace">
-        <div className="delivery-main">
-          {mode === 'agent' ? <RepairAgentPanel /> : <ContractPanel />}
+      {mode === 'agent' ? (
+        <div className="delivery-agent-shell">
+          <RepairAgentPanel
+            onCompileContract={() => {
+              compileContract();
+              setMode('contract');
+            }}
+          />
         </div>
-        <aside className="delivery-context" aria-label="契约上下文">
-          <RepairSelectionPanel />
-          {(checked > 0 || session) && <RepairScopePanel />}
-        </aside>
-      </div>
+      ) : (
+        <div className="delivery-workspace">
+          <div className="delivery-main">
+            <ContractPanel />
+          </div>
+          <aside className="delivery-context" aria-label="契约上下文">
+            <RepairSelectionPanel />
+            {(checked > 0 || session) && <RepairScopePanel />}
+          </aside>
+        </div>
+      )}
     </div>
   );
 }

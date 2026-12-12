@@ -7,6 +7,13 @@ import {
 } from '../src/core/agent/patchEngine';
 import { REPAIR_AGENTS } from '../src/core/agent/personas';
 import {
+  buildCombinedUnifiedPatch,
+  buildRealToolTrace,
+  buildSplitDiffPairs,
+  computeAgentContextBudget,
+  filterSlashCommands,
+} from '../src/core/agent/workbench';
+import {
   defaultModelConfig,
   isProviderReady,
   normalizeEndpointUrl,
@@ -176,5 +183,52 @@ describe('智能体补丁护栏防火墙与可视化修复引擎', () => {
       frozenPaths: new Set(),
     });
     expect(archRes.text).toContain('优先拆环边');
+  });
+
+  it('支持双栏分屏 Diff 转换、标准 .patch 导出、斜杠命令筛选与真实工具轨迹生成', () => {
+    const analysis = analyzeSample('xss-coupling-lab');
+    const res = runDeterministicRepairAgent({
+      agentId: 'surgeon',
+      userPrompt: '/fix',
+      selectedFindings: analysis.audit.findings.filter((f) => f.severity === 'blocker'),
+      allFindings: analysis.audit.findings,
+      files: analysis.files,
+      graph: analysis.graph,
+      allowedTargets: new Set(),
+      frozenPaths: new Set(),
+    });
+    const safe = res.patches.filter((item) => item.status === 'safe');
+    expect(safe.length).toBeGreaterThan(0);
+
+    const splitPairs = buildSplitDiffPairs(safe[0].diffRows);
+    expect(splitPairs.some((p) => p.leftKind === 'del' && p.rightKind === 'add')).toBe(true);
+
+    const unifiedPatch = buildCombinedUnifiedPatch(safe);
+    expect(unifiedPatch).toContain('--- a/');
+    expect(unifiedPatch).toContain('+++ b/');
+
+    const budget = computeAgentContextBudget({
+      files: analysis.files,
+      selectedFindings: analysis.audit.findings.slice(0, 2),
+      attachedPaths: ['src/lib/api.js'],
+      targetPaths: ['src/features/comments/CommentBoard.jsx'],
+    });
+    expect(budget.activeTokens).toBeGreaterThan(0);
+    expect(budget.fullTokens).toBeGreaterThan(0);
+
+    const steps = buildRealToolTrace({
+      graph: analysis.graph,
+      filesCount: analysis.files.length,
+      selectedFindings: analysis.audit.findings.slice(0, 2),
+      targetCount: 1,
+      frozenCount: 8,
+      patches: res.patches,
+      execMode: 'review',
+    });
+    expect(steps.map((s) => s.tool)).toEqual(['inspect_ast_graph', 'trace_blast_radius', 'guardrail_firewall']);
+
+    expect(filterSlashCommands('/').length).toBeGreaterThanOrEqual(7);
+    expect(filterSlashCommands('/fix')[0]?.command).toBe('/fix');
+    expect(filterSlashCommands('hello')).toEqual([]);
   });
 });
