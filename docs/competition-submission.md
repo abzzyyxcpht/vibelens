@@ -12,9 +12,9 @@
 | 评审维度 | 初赛 / 决赛权重 | 码镜 VibeLens 的核心得分点（实测证据） |
 |---|---|---|
 | **应用价值** | 30% / 30% | 切中每一位 TRAE / AI 编程用户的第一痛点：**看懂 AI 写出的代码结构 + 改一处不改崩全局 + 交卷/上线前挡住致命隐患**。零 API Key、断网可用，支持本地文件夹 / ZIP / 公开 GitHub 仓库 / Windows 桌面实时监听；覆盖 JS/TS、React、Vue SFC、Python（FastAPI/PyTorch）与 Go 全栈。 |
-| **创新性** | 30% / 20% | 首创 **「架构透视 → 冲击波定界 → 最小影响拆环 → TRAE SOLO 手术契约 → 沙盒试修与冻结哈希复检」** 五步确定性闭环。不是又一个聊天式 AI 代码审查套壳，而是用确定性静态引擎为 TRAE 装上“手术导航与只读护栏”。 |
-| **技术实现** | 20% / 20% | 纯端侧 Web Worker Babel AST + Vue/Python/Go 静态解析；Tarjan SCC 与反事实图推演（`simulateChange`）；48 条高置信确定性规则 + WCAG 2.2 AA 真实色值对比度；npm/PyPI/Go 三生态供应链与 AI 幻觉包雷达；151 条单元测试全通过；自身代码以 48 条规则自检 **100 / 100（0 阻断 0 警示）**；Electron 桌面端采用 `contextIsolation + sandbox + vibelens://` 自定义协议与原子写入 `.trae/`。 |
-| **交互体验及审美** | 20% / 20% | 原创「镜台」光学仪器 × 编辑部视觉系统（Gallery 暖纸 + Darkroom 暗室双主题、自托管 Geist/Geist Mono 字体、折光镜片品牌系统），拒绝紫蓝渐变与通用白卡片模板；1920 / 1440 / 1280 / 375 四档断点实测 0 横向溢出、0 对比度违例；`Ctrl/⌘+K` 命令面板、右键菜单、和弦快捷键与 60 秒沉浸导览。 |
+| **创新性** | 30% / 20% | 首创 **「双视图光学透视（拓扑 + DSM 依赖矩阵）→ 冲击波与拆环推演 → TRAE 上下文手术包（Token 压缩）→ TRAE SOLO 修复契约 → 沙盒试修与冻结哈希复检」** 全生命周期确定性闭环。即使项目零缺陷也能为任意模块生成带只读护栏的精简上下文包，真正融入 TRAE 日常开发。 |
+| **技术实现** | 20% / 20% | 纯端侧 Web Worker Babel AST + Vue/Python/Go 静态解析；Tarjan SCC、依赖结构矩阵（分层纯净度 / 耦合密度）与反事实图推演（`simulateChange`）；48 条高置信确定性规则 + WCAG 2.2 AA 真实色值对比度；npm/PyPI/Go 三生态供应链与 AI 幻觉包雷达；**30 组 / 172 条单元测试全通过**；自身代码以 48 条规则自检 **100 / 100（0 阻断 0 警示）**；支持 **单文件离线 HTML（`release/VibeLens.html`）** 与 Electron 安全沙盒桌面实时哨兵。 |
+| **交互体验及审美** | 20% / 20% | 原创「镜台」光学仪器 × 编辑部视觉系统（Gallery 暖纸 + Darkroom 暗室双主题、自托管 Geist/Geist Mono 字体、折光镜片品牌系统、技术栈构成刻度条、耦合象限散点图、侧边栏动态计数与实时修复收益预演条）；Playwright 像素级验证 `1440 / 375` × 双主题共 **104 个界面状态 0 横向溢出、0 对比度违例、0 页面报错**；`Ctrl/⌘+K` 命令面板、右键菜单、和弦快捷键与粘贴片段快检。 |
 | **展示与表达** | — / 10% | 内置 4 个真实多文件样本（含「科研实验 · AI 推理与 Go 网关」），打开即走完 60 秒完整闭环；在浏览器内点击「沙盒试修并复检」即可现场看到真实 AST 重扫、阻断骤降、冻结文件 0 改动与源码红绿对照，不依赖外网与现场 API 稳定性。 |
 
 ---
@@ -41,7 +41,10 @@
 ### 2. 核心功能亮点
 
 - **端侧多栈解析，源码不出本机**：Web Worker 内运行 Babel AST（JS/TS/JSX/TSX）及 Vue SFC、Python（FastAPI/Flask/PyTorch）、Go（`go.mod` 模块解析）静态解析器，自动识别 `tsconfig.json` 路径别名与四层架构（UI 门面 / 业务逻辑 / 数据存储 / 外部连接）。
+- **双视图光学架构透视（四层拓扑图谱 + DSM 依赖结构矩阵 + 耦合象限）**：除四层架构图外，内置深石墨「依赖结构矩阵（DSM）」，自动按架构层排序并量化「分层纯净度」与「耦合密度」，将循环依赖块与逆向跨层依赖直观暴露在矩阵对角线旁；点击任意单元可直达导入源码行或进入「推演断开此边」。总览同步提供等比例技术栈构成条与「耦合 × 风险象限散点图」。
+- **TRAE 上下文手术包（无缺陷亦可用）**：针对任意选定模块，基于真实 AST 与冲击波只提取目标源码、上游调用方的精确 `import` 与符号使用行、下游被依赖模块的导出接口骨架以及只读冻结护栏，实时测算全仓与手术包 Token 压缩比例，解决学生用 TRAE 开发时“上下文太大、一改就破坏上游调用”的日常难题。
 - **Tarjan 循环依赖与最小影响拆环建议**：自动检出强连通分量（SCC），通过反事实图推演（`simulateChange`）计算哪一条 import 边断开后能消除最多依赖环且破坏逆向跨层最少，点击「推演拆环」即可在沙盘中预演断裂导入与影响路径。
+- **代码片段快检与离线单文件 HTML 交付**：首页支持直接粘贴任意语言代码片段秒级走完完整 AST 与 48 条规则链路；支持 `npm run build:standalone` 构建零依赖单文件 `release/VibeLens.html`，评委双击即可在断网环境直接体验全部核心闭环。
 - **48 条确定性规则 + 供应链幻觉包雷达**：覆盖密钥泄露、RLS/客户端权限、XSS/DOM 注入、SQL 注入（CWE-89）、路径穿越（CWE-22）、SSRF（CWE-918）、Python `pickle`/`yaml.load`/`torch.load` 反序列化、Go Shell 注入与 TLS 绕过、静态部署白屏、空壳占位、WCAG 2.2 AA 真实色值对比度；联动 OSV.dev / deps.dev / npm 检查 npm / PyPI / Go 生态漏洞与 AI 幻觉包。
 - **TRAE SOLO 手术契约 + 执行指令 + 沙盒试修闭环**：
   - 编译前执行 7 项契约质量门禁（靶点/冻结一致性、范围互斥、验收完备性）。
@@ -58,15 +61,15 @@
   3. `xss-coupling-lab`（XSS 注入与三方循环耦合）
   4. `ai-research-backend`（Python FastAPI/PyTorch 反序列化、SQLi/路径穿越/SSRF 与 Go Gin 网关）
 - **实测工程门禁**：
-  - 单元测试：**26 个测试文件 / 153 条测试全通过**
+  - 单元测试：**30 个测试文件 / 172 条测试全通过**
   - 自身代码自检（`npm run audit:self`）：**48 条规则扫描 `src/`，0 阻断、0 警示、就绪分 100 / 100**
-  - 响应式与无障碍实测（Playwright Chromium）：1440 / 1280 / 375 × Gallery / Darkroom 双主题 **0 页面报错、0 对比度违例、0 横向溢出**
-  - 自动化交付与 CI：仓库内置 [vercel.json](../vercel.json)（生产安全响应头 + `/api/deep-audit` 路由）、[.github/workflows/ci.yml](../.github/workflows/ci.yml)（五项质量门禁 CI）与 10 页路演文稿 [vibelens-defense-deck.pptx](vibelens-defense-deck.pptx)
+  - 响应式与无障碍实测（Playwright Chromium）：1440 / 375 × Gallery / Darkroom 双主题 **26 状态（共 104 态）0 页面报错、0 对比度违例、0 横向溢出**；单文件离线 HTML 经 `scripts/check-standalone.py` 断网实测全样本 0 报错、0 外部请求
+  - 自动化交付与 CI：仓库内置 [vercel.json](../vercel.json)（生产安全响应头 + `/api/deep-audit` 路由）、[.github/workflows/ci.yml](../.github/workflows/ci.yml)（五项质量门禁 CI）、单文件离线版 `release/VibeLens.html`、Windows 0.2.1 桌面双安装包与 10 页路演文稿 [vibelens-defense-deck.pptx](vibelens-defense-deck.pptx)
 
 ### 4. 提交清单自查（发帖前补充）
 
 - [ ] 填入线上体验链接（Vercel / EdgeOne Pages 部署地址）与 GitHub 仓库链接
-- [ ] 上传 6 张精选高清截图（位于 `docs/screenshots/flagship-delivery/`：`landing.png`、`overview.png`、`ai-research-architecture.png`、`cycles-advisor.png`、`repair-sandbox.png`、`source-sandbox-diff.png`）
+- [ ] 上传精选高清截图（位于 `docs/screenshots/flagship-delivery/`：`landing.png`、`overview.png`、`dsm-matrix.png`、`context-capsule.png`、`overview-quadrant.png`、`ai-research-architecture.png`、`repair-sandbox.png`、`source-sandbox-diff.png`）
 - [ ] 上传录制好的 60–90 秒操作演示视频
 - [ ] 附上 TRAE 关键开发步骤截图与对应 **Session ID**（确保账号手机号与学生认证一致）
 
@@ -83,7 +86,7 @@
 | **0:55–1:30** | 切样本 3「评论区 · 注入与循环耦合」→ 总览页（[overview.png](screenshots/flagship-delivery/overview.png)）→ 点「推演拆环」（[simulation.png](screenshots/simulation.png)） | 展示结构推理深度：“总览页不仅给出五维就绪分和文件点阵，还通过 Tarjan SCC 和反事实图推演，直接算出最该断开的逆向跨层边 `api.js:1 → session.js`。点一下‘推演拆环’，沙盘立即证明断开这一条边环分量 `-1`，且只影响 2 个文件——点文件路径还能直达源码行。” |
 | **1:30–2:15** | 「风险中心」点「纳入筛选结果」→「修复工作台」→ 点「编译 TRAE SOLO 契约」→ 展示 7 项质检 +「复制 TRAE 指令」→ 点「沙盒试修并复检」（[repair-sandbox.png](screenshots/flagship-delivery/repair-sandbox.png)） | **全场最高潮（闭环核爆点）**：“把勾选的风险编译成 TRAE SOLO 手术契约：明确 5 个允许修改的手术靶点、6 个绝对冻结的白名单文件，通过 7 项质量检查，一键就能复制 TRAE 执行指令或写入 `.trae/`。现在我们点击‘沙盒试修并复检’——码镜严格只在靶点内应用确定性补丁，并走一遍完整 AST 复扫：阻断瞬间从 5 条降到 1 条，冻结文件改动 0 处，剩下的需要业务判断的 `document.write` 和循环依赖诚实地留给 TRAE 按契约处理。” |
 | **2:15–2:40** | 点开已修补文件 →「对照试修前」（[source-sandbox-diff.png](screenshots/flagship-delivery/source-sandbox-diff.png)）→「时间机器」→「健康护照」 | 展示可验证交付：“源码显微镜直接看红绿对照；时间机器自动留存两次快照对比；最后导出上线健康护照与纯净架构蓝图，还有 Windows 桌面实时哨兵版可以伴随 TRAE 边写边检。” |
-| **2:40–3:00** | 回到总结页 / 数据定格 | 收尾强记忆点：“我们用码镜自己的 48 条规则反扫码镜全部源码，拿到 0 阻断、0 警示、100/100 就绪分，151 条单元测试全部通过。码镜不是替代 TRAE，而是让每一位用 TRAE 创造的同学，都能看懂架构、守住边界、放心交付。” |
+| **2:40–3:00** | 回到总结页 / 数据定格 | 收尾强记忆点：“我们用码镜自己的 48 条规则反扫码镜全部源码，拿到 0 阻断、0 警示、100/100 就绪分，172 条单元测试全部通过，还支持单文件离线 HTML 双击体验。码镜不是替代 TRAE，而是让每一位用 TRAE 创造的同学，都能看懂架构、守住边界、放心交付。” |
 
 ---
 
