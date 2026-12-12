@@ -955,3 +955,15 @@ npm run build
 - **TRAE 上下文手术包（`src/core/compiler/contextCapsule.ts`）**：纯函数 `compileContextCapsule(input)` 面向任意选中文件（无缺陷时亦可用），基于真实 AST、冲击波与冻结白名单生成面向 TRAE Builder / SOLO 的最小上下文 Markdown：仅包含目标文件源码（可选）、上游调用方的精确 `import` 与符号使用行、下游被依赖文件的导出接口骨架与外部依赖版本、以及只读冻结护栏与优先拆环提示。内置确定性中英混合 Token 估算器，量化展示「全仓 Token → 手术包 Token」及压缩比例。
 - **技术栈构成与耦合象限（`src/core/health/composition.ts`）**：纯函数 `computeStackComposition` 按语言统计文件数、代码行与占比，在项目总览顶部以等比例刻度条展示；`buildCouplingPoints` 计算全部文件节点的扇入、扇出、LOC 与最严重风险，支持总览「风险分布」在「分层方块」与「耦合象限」散点图间切换，并在风险中心集成实时「修复收益预演条」（显式标注「预演」，复用 `projectFixImpact`，不写入快照历史）。
 
+### 19.9 内置修复智能体、可视化护栏修复与多模型供应商配置
+
+- **通用模型供应商配置（`src/core/agent/providers.ts` + `src/core/providers/agentClient.ts`）**：
+  - 设置页新增「模型供应商」分类，内置 11 组主流预设（DeepSeek、豆包 / 火山方舟、通义千问 DashScope、硅基流动 SiliconFlow、智谱 GLM、Kimi / Moonshot、OpenAI、Anthropic Claude、OpenRouter、Ollama 私有部署、自定义兼容接口），支持 OpenAI 兼容协议与原生 Anthropic `/v1/messages` 双协议，并兼容推理模型的 `reasoning_content`。
+  - 端点路径智能规范化（自动兼容根地址、`/v1` 或完整 `/chat/completions` 路径，不重复拼接）；连接策略支持 `auto`（优先同源 `/api/agent-chat` 中继解决浏览器 CORS，静态部署自动降级直连）、`proxy`（强制同源中继）与 `direct`（浏览器直连），并提供实时连通性测试与延迟读数。
+  - API 密钥默认仅驻留当前会话内存（`sessionStorage`），用户显式开启「记住密钥」时才持久化；任何密钥绝不进入代码仓库或构建产物。
+- **内置多角色修复智能体与可视化修复闭环（`src/core/agent/personas.ts` + `src/core/agent/patchEngine.ts`）**：
+  - 修复工作台内置四类角色智能体：「安全手术官」、「架构解耦师」、「科研与全栈护航」、「契约核验官」，未配置外部模型时自动以真实 AST 引擎、确定性补丁、拆环推演与冲击波数据驱动对话，零断层。
+  - **护栏越界防火墙**：所有来自外部大模型或确定性引擎的补丁在应用前均经纯函数三重校验——① 手术靶点 / 冻结白名单越界拦截；② ±6 行容错精确行匹配；③ 补丁内容二次安全快检（阻止 AI 补丁反向引入 `eval`、`innerHTML`、`verify=False` 等新风险）。
+  - **可视化修复应用与实时复扫**：每条建议以红绿行级 Diff 卡片与守界徽章呈现，支持逐项勾选应用至工作区内存沙盒并触发完整 Worker AST + 48 规则 + FNV-1a 冻结哈希复扫，支持无损回滚与导出修补后源码 ZIP。
+
+

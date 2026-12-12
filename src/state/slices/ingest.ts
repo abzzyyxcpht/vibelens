@@ -32,8 +32,9 @@ export function createIngestActions(set: StoreSet, get: StoreGet): IngestActions
         previous.repairSession && isSameSource(previous.source, descriptor) ? previous.repairSession : null;
       set({
         ...INITIAL,
-        // 外观偏好不属于项目状态：保留本次会话里切换过的主题，否则会与已写入 localStorage 的值不一致。
+        // 外观与模型配置不属于项目状态：保留本次会话里的设置。
         theme: previous.theme,
+        modelConfig: previous.modelConfig,
         overlay: editingSnippet || (options.keepGuide && previous.overlay === 'guide') ? previous.overlay : 'none',
         phase: 'ingesting',
         source: descriptor,
@@ -154,6 +155,7 @@ export function createIngestActions(set: StoreSet, get: StoreGet): IngestActions
           ...(lastAnalyzed ?? INITIAL),
           phase: lastAnalyzed ? 'ready' : 'error',
           theme: current.theme,
+          modelConfig: current.modelConfig,
           overlay: current.overlay,
           progress: null,
           error: message,

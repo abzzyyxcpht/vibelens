@@ -1,3 +1,4 @@
+import { loadModelProviderConfig } from '../core/agent/providers';
 import type { ArchitectureGraph, LayerId } from '../core/types';
 import type { AppData, ThemeId } from './storeTypes';
 import type { WorkspaceView } from './workspaceHistory';
@@ -114,6 +115,8 @@ export const INITIAL: AppData = {
   healthBaselineReady: false,
   healthDismissed: false,
   overlay: 'none',
+  settingsTab: 'appearance',
+  modelConfig: loadModelProviderConfig(),
   simulationSeed: null,
   desktop: null,
   view: initialView(),

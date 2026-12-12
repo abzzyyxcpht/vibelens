@@ -95,6 +95,15 @@ export function CommandPalette({ onClose }: { onClose(): void }) {
       );
       add('passport', '操作', '上线健康护照', '查看与导出报告', 'award', () => state.setOverlay('passport'));
       add(
+        'model-provider',
+        '操作',
+        '配置模型供应商',
+        '设置 DeepSeek / 豆包 / 通义千问 / OpenAI / Claude / Ollama 等接口',
+        'zap',
+        () => state.openSettings('model'),
+        'llm model provider api deepseek openai claude ollama qwen doubao',
+      );
+      add(
         'context-capsule',
         '操作',
         '生成 TRAE 上下文手术包',

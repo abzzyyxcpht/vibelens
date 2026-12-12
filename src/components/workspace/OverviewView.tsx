@@ -72,7 +72,6 @@ export function OverviewView() {
   const healthSnapshot = useAppStore((state) => state.healthSnapshot);
   const healthDiff = useAppStore((state) => state.healthDiff);
   const repairSession = useAppStore((state) => state.repairSession);
-  const supplyStats = useAppStore((state) => state.supplyStats);
   const supplyStatus = useAppStore((state) => state.supplyStatus);
   const desktop = useAppStore((state) => state.desktop);
   const setView = useAppStore((state) => state.setView);
@@ -171,8 +170,7 @@ export function OverviewView() {
     focusFinding(id, { keepTab: view === 'risks' });
     setView(view);
   };
-  const supply = supplyStatus === 'ready' ? '供应链已核验' : supplyStatus === 'loading' ? '正在核验供应链' :
-    supplyStatus === 'offline' ? '使用离线供应链证据' : '供应链待核验';
+  const supply = supplyStatus === 'ready' ? '供应链已核验' : supplyStatus === 'loading' ? '正在核验供应链' : '供应链待核验';
 
   return (
     <div className="overview overview-brief">
@@ -227,7 +225,7 @@ export function OverviewView() {
           <div className="brief-health-main">
             <HealthIris snapshot={shown} pendingDim={supplyPending ? 'supply' : null} />
             <div className="brief-verdict">
-              <p>{partial ? '已检查范围的规则评分' : '发布就绪度'}{healthSnapshot === null && shown && <span className="brief-preview-tag">端侧预览</span>}</p>
+              <p>{partial ? '已检查范围的规则评分' : '发布就绪度'}{healthSnapshot === null && shown && <span className="brief-preview-tag">实时计算</span>}</p>
               <h2>{passport?.verdictLabel ?? '等待分析结果'}</h2>
               <span>
                 {shown
@@ -281,10 +279,6 @@ export function OverviewView() {
               <span className="brief-impact">影响 {blast.metrics.affectedFiles} 个文件</span><Icon name="arrowRight" size={14}/>
             </button>
           </li>)}</ul> : <p className="empty-line">{lead ? '本次扫描只有一条发现。' : '当前没有待处理风险。'}</p>}
-          <details className="brief-supply"><summary>{supply}</summary>
-            <p>{supplyStats ? `本地缓存 ${supplyStats.cached} 项，网络查询 ${supplyStats.network} 项。` : '尚无本轮核验计数。'}
-              {healthSnapshot && ` 快照中记录了 ${healthSnapshot.riskyPackages.length} 个风险包。`}</p>
-          </details>
         </section>
         <section className="brief-layers">
           <header className="brief-section-head">

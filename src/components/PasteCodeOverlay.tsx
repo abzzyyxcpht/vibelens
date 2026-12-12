@@ -81,7 +81,7 @@ export function PasteCodeOverlay({ recheck = false }: { recheck?: boolean }) {
     <OverlayShell
       title={recheck ? '复检修复后的片段' : '粘贴代码片段快检'}
       caption={recheck ? '保留契约中的文件路径，粘贴修改后的代码以核验修复结果。' :
-        '在本机创建单文件工作区，查看规则发现与源码证据。支持 Ctrl / ⌘ + Enter 分析。'}
+        '粘贴任意代码片段，即时运行规则审计与可视化修复。支持 Ctrl / ⌘ + Enter 分析。'}
       initialFocus=".paste-editor"
       wide
       onClose={() => setOverlay('none')}
@@ -158,7 +158,7 @@ export function PasteCodeOverlay({ recheck = false }: { recheck?: boolean }) {
 
         <div className="paste-foot">
           <span className="paste-meta mono">
-            {displayPath} · {lineCount} 行 · 本地分析
+            {displayPath} · {lineCount} 行
           </span>
           <div className="paste-actions">
             {code && (

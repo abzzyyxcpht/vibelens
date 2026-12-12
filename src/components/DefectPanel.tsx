@@ -140,11 +140,9 @@ export function DefectPanel({
   const openSource = useAppStore((state) => state.openSource);
   const setView = useAppStore((state) => state.setView);
   const supplyStatus = useAppStore((state) => state.supplyStatus);
-  const supplyStats = useAppStore((state) => state.supplyStats);
   const semanticStatus = useAppStore((state) => state.semanticStatus);
   const semanticNotice = useAppStore((state) => state.semanticNotice);
   const semanticStage = useAppStore((state) => state.semanticStage);
-  const semanticCompression = useAppStore((state) => state.semanticCompression);
   const setOverlay = useAppStore((state) => state.setOverlay);
   const [query, setQuery] = useState(() => (workspace ? (queueMemory.get(files)?.query ?? '') : ''));
   const [sort, setSort] = useState<RiskSort>(initialSort);
@@ -232,17 +230,6 @@ export function DefectPanel({
     supplyStatus,
     rulePreset,
   ]);
-
-  const compression =
-    semanticCompression && semanticCompression.sourceChars > 0
-      ? {
-          percent: Math.round(
-            Math.max(0, 1 - semanticCompression.charCount / semanticCompression.sourceChars) * 100,
-          ),
-          tokens: (semanticCompression.tokens / 1000).toFixed(1),
-          chars: (semanticCompression.charCount / 1000).toFixed(1),
-        }
-      : null;
 
   /** 右键菜单与快捷键总览里的列表键位保持一致：Enter 定位源码，X 切换是否纳入契约。 */
   const rowMenu = (finding: Finding, checked: boolean): ContextMenuItem[] => [
@@ -419,16 +406,6 @@ export function DefectPanel({
       </div>
     );
   }
-
-  const supplyLabel =
-    supplyStatus === 'loading'
-      ? '供应链核验中'
-      : supplyStatus === 'offline'
-        ? '供应链离线兜底'
-        : supplyStatus === 'ready'
-          ? `供应链 ${supplyStats?.network ?? 0} 已核验`
-          : '供应链待核验';
-  const modeLabel = semanticStatus === 'done' ? '确定性 + 语义深诊' : '确定性引擎';
 
   return (
     <>
@@ -610,23 +587,6 @@ export function DefectPanel({
           </button>
         )}
       </div>
-      <details className="inbox-diagnostics">
-        <summary>扫描来源</summary>
-        <div className="analysis-mode-row">
-          <span className="mode-state">
-            模式 · {modeLabel}
-            <span className="mode-supply">{supplyLabel}</span>
-            {compression && semanticStatus === 'done' && (
-              <span className="mode-supply" title="AST 预切片相对全仓源码的字符压缩率">
-                {compression.percent > 0
-                  ? `压缩 ${compression.percent}% · ${compression.chars}k 字符`
-                  : `${compression.chars}k 字符滑窗`}
-                {' · '}约 {compression.tokens}k tokens
-              </span>
-            )}
-          </span>
-        </div>
-      </details>
     </>
   );
 }

@@ -1,22 +1,35 @@
 import { useEffect, useState } from 'react';
+import {
+  clearModelProviderSecret,
+  defaultModelConfig,
+  getPreset,
+  isProviderReady,
+  normalizeEndpointUrl,
+  PROVIDER_PRESETS,
+  type ModelProtocol,
+  type ModelProviderConfig,
+  type ModelTransport,
+} from '../core/agent/providers';
+import { testAgentProvider, type ProviderTestResult } from '../core/providers/agentClient';
 import { forgetWorkspaces } from '../state/workspaceHistory';
 import { notify } from '../state/toast';
 import { useDialogFocus } from './useDialogFocus';
 import { Icon, type IconName } from './icons';
 import { formatKeys, SHORTCUTS } from '../core/shortcuts';
 import { useAppStore } from '../state/store';
+import type { SettingsTabId } from '../state/storeTypes';
 
 type Density = 'comfortable' | 'compact';
 type Motion = 'full' | 'reduced';
 type CodeSize = '12' | '13' | '14';
-type SettingsTab = 'appearance' | 'display' | 'workspace' | 'privacy' | 'shortcuts' | 'about';
 
 const DENSITY_KEY = 'vibelens.density';
 const MOTION_KEY = 'vibelens.motion';
 const CODE_SIZE_KEY = 'vibelens.codeSize';
 
-const TABS: { id: SettingsTab; label: string }[] = [
+const TABS: { id: SettingsTabId; label: string }[] = [
   { id: 'appearance', label: '外观' },
+  { id: 'model', label: '模型供应商' },
   { id: 'display', label: '字体与显示' },
   { id: 'workspace', label: '工作区' },
   { id: 'privacy', label: '分析与隐私' },
@@ -24,8 +37,14 @@ const TABS: { id: SettingsTab; label: string }[] = [
   { id: 'about', label: '关于' },
 ];
 
-const TAB_ICONS: Record<SettingsTab, IconName> = {
-  appearance: 'sun', display: 'monitor', workspace: 'layers', privacy: 'shield', shortcuts: 'keyboard', about: 'info',
+const TAB_ICONS: Record<SettingsTabId, IconName> = {
+  appearance: 'sun',
+  model: 'zap',
+  display: 'monitor',
+  workspace: 'layers',
+  privacy: 'shield',
+  shortcuts: 'keyboard',
+  about: 'info',
 };
 
 function readSetting<T extends string>(key: string, fallback: T, values: T[]): T {
@@ -51,7 +70,14 @@ export function SettingsOverlay() {
   const desktop = useAppStore((state) => state.desktop);
   const setWatching = useAppStore((state) => state.setWatching);
   const refreshDesktopProject = useAppStore((state) => state.refreshDesktopProject);
-  const [tab, setTab] = useState<SettingsTab>('appearance');
+  const initialTab = useAppStore((state) => state.settingsTab);
+  const modelConfig = useAppStore((state) => state.modelConfig);
+  const setModelConfig = useAppStore((state) => state.setModelConfig);
+  const [tab, setTab] = useState<SettingsTabId>(initialTab);
+  const [draft, setDraft] = useState<ModelProviderConfig>(() => modelConfig);
+  const [showKey, setShowKey] = useState(false);
+  const [testing, setTesting] = useState(false);
+  const [testResult, setTestResult] = useState<ProviderTestResult | null>(null);
   const [density, setDensity] = useState<Density>(() =>
     readSetting<Density>(DENSITY_KEY, 'comfortable', ['comfortable', 'compact']),
   );
@@ -100,6 +126,51 @@ export function SettingsOverlay() {
         /* 版本读取失败时保留默认值 */
       });
   }, []);
+
+  useEffect(() => {
+    setTab(initialTab);
+  }, [initialTab]);
+
+  const activePreset = getPreset(draft.providerId);
+  const previewEndpoint = normalizeEndpointUrl(draft.baseUrl, draft.protocol);
+  const providerConfigured = isProviderReady(draft);
+
+  const selectPreset = (providerId: string) => {
+    const preset = getPreset(providerId);
+    setTestResult(null);
+    setDraft((prev) => ({
+      ...prev,
+      providerId: preset.id,
+      protocol: preset.protocol,
+      baseUrl: preset.baseUrl || prev.baseUrl,
+      model: preset.defaultModel || prev.model,
+    }));
+  };
+
+  const saveModel = () => {
+    setModelConfig(draft);
+    notify(
+      isProviderReady(draft)
+        ? `已保存模型配置：${activePreset.name} · ${draft.model.trim()}`
+        : '已保存模型配置（未填密钥时将自动使用内置修复引擎）',
+      { key: 'model-save', tone: 'ok' },
+    );
+  };
+
+  const runTest = async () => {
+    if (testing) return;
+    setTesting(true);
+    setTestResult(null);
+    try {
+      const result = await testAgentProvider(draft);
+      setTestResult(result);
+      if (result.ok) {
+        setModelConfig(draft);
+      }
+    } finally {
+      setTesting(false);
+    }
+  };
 
   const resetPreferences = () => {
     setDensity('comfortable');
@@ -226,6 +297,226 @@ export function SettingsOverlay() {
             </section>
           )}
 
+          {tab === 'model' && (
+            <section className="settings-section model-settings">
+              <div className="settings-section-head model-head-row">
+                <span className="view-kicker">模型供应商</span>
+                <span className={`model-status-pill${providerConfigured ? ' ok' : ''}`}>
+                  {providerConfigured ? `${activePreset.name} · 已就绪` : '未配置外部模型（默认确定性引擎）'}
+                </span>
+              </div>
+              <p className="settings-note">
+                选择常用供应商或自定义兼容网关，即可在修复工作台启用多角色智能体对话与可视化补丁生成。
+              </p>
+
+              <div className="provider-grid" role="group" aria-label="选择模型供应商预设">
+                {PROVIDER_PRESETS.map((preset) => (
+                  <button
+                    key={preset.id}
+                    type="button"
+                    className={`provider-card${draft.providerId === preset.id ? ' active' : ''}`}
+                    aria-pressed={draft.providerId === preset.id}
+                    onClick={() => selectPreset(preset.id)}
+                  >
+                    <strong>{preset.name}</strong>
+                    <span>{preset.region}</span>
+                  </button>
+                ))}
+              </div>
+              <p className="provider-hint">{activePreset.hint}</p>
+
+              <div className="model-form">
+                <div className="model-row-2">
+                  <div className="model-field">
+                    <label htmlFor="model-protocol">接口协议</label>
+                    <div className="segmented" id="model-protocol" role="group" aria-label="接口协议">
+                      {(['openai', 'anthropic'] as ModelProtocol[]).map((proto) => (
+                        <button
+                          key={proto}
+                          type="button"
+                          className={draft.protocol === proto ? 'active' : ''}
+                          onClick={() => setDraft((prev) => ({ ...prev, protocol: proto }))}
+                        >
+                          {proto === 'openai' ? 'OpenAI 兼容' : 'Anthropic 原生'}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <div className="model-field">
+                    <label htmlFor="model-transport">连接模式</label>
+                    <div className="segmented" id="model-transport" role="group" aria-label="连接模式">
+                      {(
+                        [
+                          ['auto', '自动兼容'],
+                          ['proxy', '同源中继'],
+                          ['direct', '直连'],
+                        ] as [ModelTransport, string][]
+                      ).map(([mode, label]) => (
+                        <button
+                          key={mode}
+                          type="button"
+                          className={draft.transport === mode ? 'active' : ''}
+                          onClick={() => setDraft((prev) => ({ ...prev, transport: mode }))}
+                        >
+                          {label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="model-field">
+                  <label htmlFor="model-base-url">接口地址（Base URL）</label>
+                  <input
+                    id="model-base-url"
+                    className="mono"
+                    type="url"
+                    value={draft.baseUrl}
+                    placeholder="https://api.deepseek.com/v1"
+                    onChange={(event) => setDraft((prev) => ({ ...prev, baseUrl: event.target.value }))}
+                  />
+                  {previewEndpoint && (
+                    <span className="model-endpoint-preview mono">实际请求：{previewEndpoint}</span>
+                  )}
+                </div>
+
+                <div className="model-field">
+                  <label htmlFor="model-name">模型名称（Model ID）</label>
+                  <input
+                    id="model-name"
+                    className="mono"
+                    type="text"
+                    value={draft.model}
+                    placeholder="例如 deepseek-chat / qwen-plus / ep-..."
+                    onChange={(event) => setDraft((prev) => ({ ...prev, model: event.target.value }))}
+                  />
+                  {activePreset.models.length > 0 && (
+                    <div className="model-chips">
+                      {activePreset.models.map((item) => (
+                        <button
+                          key={item}
+                          type="button"
+                          className={`model-chip mono${draft.model === item ? ' active' : ''}`}
+                          onClick={() => setDraft((prev) => ({ ...prev, model: item }))}
+                        >
+                          {item}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                <div className="model-field">
+                  <label htmlFor="model-api-key">
+                    API 密钥{activePreset.requiresKey ? '' : '（当前供应商可留空）'}
+                  </label>
+                  <div className="model-key-row">
+                    <input
+                      id="model-api-key"
+                      className="mono"
+                      type={showKey ? 'text' : 'password'}
+                      autoComplete="off"
+                      value={draft.apiKey}
+                      placeholder={activePreset.requiresKey ? '输入供应商 API Key（不会上传至第三方日志）' : '可选填'}
+                      onChange={(event) => setDraft((prev) => ({ ...prev, apiKey: event.target.value }))}
+                    />
+                    <button type="button" className="btn tiny" onClick={() => setShowKey((v) => !v)}>
+                      {showKey ? '隐藏' : '显示'}
+                    </button>
+                    {draft.apiKey && (
+                      <button
+                        type="button"
+                        className="btn tiny quiet"
+                        onClick={() => {
+                          clearModelProviderSecret();
+                          setDraft((prev) => ({ ...prev, apiKey: '' }));
+                        }}
+                      >
+                        清除
+                      </button>
+                    )}
+                  </div>
+                  <label className="model-remember">
+                    <input
+                      type="checkbox"
+                      checked={draft.rememberSecret}
+                      onChange={(event) =>
+                        setDraft((prev) => ({ ...prev, rememberSecret: event.target.checked }))
+                      }
+                    />
+                    <span>记住密钥以便下次直接使用（默认仅当前会话有效）</span>
+                  </label>
+                </div>
+
+                <div className="model-row-2">
+                  <div className="model-field">
+                    <label htmlFor="model-temp">采样温度（{draft.temperature.toFixed(2)}）</label>
+                    <input
+                      id="model-temp"
+                      type="range"
+                      min="0"
+                      max="1"
+                      step="0.05"
+                      value={draft.temperature}
+                      onChange={(event) =>
+                        setDraft((prev) => ({ ...prev, temperature: Number(event.target.value) }))
+                      }
+                    />
+                  </div>
+                  <div className="model-field">
+                    <label htmlFor="model-tokens">最大输出 Token</label>
+                    <input
+                      id="model-tokens"
+                      className="mono"
+                      type="number"
+                      min={256}
+                      max={8192}
+                      step={256}
+                      value={draft.maxTokens}
+                      onChange={(event) =>
+                        setDraft((prev) => ({
+                          ...prev,
+                          maxTokens: Math.max(256, Math.min(8192, Number(event.target.value) || 2048)),
+                        }))
+                      }
+                    />
+                  </div>
+                </div>
+              </div>
+
+              {testResult && (
+                <div className={`model-test-result ${testResult.ok ? 'ok' : 'err'}`} role="status">
+                  <strong>{testResult.ok ? '连通测试通过' : '连接未通过'}</strong>
+                  <span>{testResult.detail}</span>
+                </div>
+              )}
+
+              <div className="model-actions">
+                <button
+                  type="button"
+                  className="btn"
+                  disabled={testing || !draft.baseUrl.trim() || !draft.model.trim()}
+                  onClick={() => void runTest()}
+                >
+                  {testing ? '正在探测…' : '测试连通性'}
+                </button>
+                <button
+                  type="button"
+                  className="btn quiet"
+                  onClick={() => {
+                    setTestResult(null);
+                    setDraft(defaultModelConfig(draft.providerId));
+                  }}
+                >
+                  重置当前预设
+                </button>
+                <button type="button" className="btn primary" onClick={saveModel}>
+                  保存配置
+                </button>
+              </div>
+            </section>
+          )}
+
           {tab === 'display' && (
             <section className="settings-section">
               <div className="settings-section-head">
@@ -324,24 +615,24 @@ export function SettingsOverlay() {
               </div>
               <div className="privacy-list">
                 <div>
-                  <b>本地 AST 解析</b>
-                  <span>源码只在浏览器 Web Worker 内解析，不上传。</span>
-                  <em>离线可用</em>
+                  <b>AST 结构解析</b>
+                  <span>源码在工作区实时解析，不向无关第三方上传完整仓库。</span>
+                  <em>即时可用</em>
                 </div>
                 <div>
-                  <b>规则审计</b>
-                  <span>基础规则在本机运行，无需 API Key。</span>
-                  <em>离线可用</em>
+                  <b>规则审计与护栏</b>
+                  <span>48 条确定性安全、架构与视觉规则，无需配置密钥即可运行。</span>
+                  <em>即时可用</em>
                 </div>
                 <div>
-                  <b>供应链核验</b>
-                  <span>只向 OSV.dev / deps.dev / npm Registry 发送包名与版本；失败时使用离线兜底。</span>
-                  <em>需要网络</em>
+                  <b>供应链安全核验</b>
+                  <span>仅查询依赖包名与版本号以识别已知漏洞与拼写仿冒包。</span>
+                  <em>按需联网</em>
                 </div>
                 <div>
-                  <b>语义深诊</b>
-                  <span>手动启动后，向同源代理及配置的模型发送项目名、路径、调用类型与规则位置。源码和摘录留在本机。</span>
-                  <em>可选</em>
+                  <b>智能体与自定义模型</b>
+                  <span>启用配置的模型供应商时，仅发送选定靶点的精简上下文与风险证据，且所有补丁应用前均经过护栏防火墙校验。</span>
+                  <em>可选增强</em>
                 </div>
               </div>
               <p className="settings-note">
@@ -376,19 +667,19 @@ export function SettingsOverlay() {
               <div className="setting-row">
                 <div className="setting-copy">
                   <b>码镜 VibeLens {version}</b>
-                  <span>端侧代码架构透视、风险锚定、影响范围分析与 TRAE 修复契约工作台。</span>
+                  <span>代码架构透视、风险锚定、智能体可视化修复与 TRAE 契约工作台。</span>
                 </div>
-                <span className="settings-badge">本地优先</span>
+                <span className="settings-badge mono">v{version}</span>
               </div>
               <p className="settings-note">
-                源码不出浏览器 · Layer 0 零 Key · 基础分析断网可用 · 确定性输出。语义深诊为可选增强，需要服务端配置。
+                支持四层架构图、依赖结构矩阵、耦合象限、多供应商智能体可视化修复与 TRAE SOLO 修复契约。
               </p>
             </section>
           )}
         </div>
 
         <footer className="settings-foot">
-          <span className="mono">偏好保存在本机</span>
+          <span className="mono">码镜 VibeLens · v{version}</span>
           <div className="settings-foot-actions">
             <button className="btn quiet" type="button" onClick={resetPreferences}>
               重置外观与视图

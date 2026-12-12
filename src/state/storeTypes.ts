@@ -1,4 +1,6 @@
 import type { StoreApi } from 'zustand';
+import type { ValidatedAgentPatch } from '../core/agent/patchEngine';
+import type { ModelProviderConfig } from '../core/agent/providers';
 import type { AppliedPatch, SkippedPatch } from '../core/compiler/fixPreview';
 import type { RawFile } from '../core/ingest/fileFilter';
 import type {
@@ -26,6 +28,7 @@ export type Phase = 'idle' | 'ingesting' | 'parsing' | 'ready' | 'error';
 export type DrawerTab = 'defects' | 'blast' | 'contract';
 export type { WorkspaceView } from './workspaceHistory';
 export type ThemeId = 'gallery' | 'darkroom' | 'system';
+export type SettingsTabId = 'appearance' | 'model' | 'display' | 'workspace' | 'privacy' | 'shortcuts' | 'about';
 export type OverlayId =
   | 'none'
   | 'rules'
@@ -144,6 +147,8 @@ export interface AppData {
   healthBaselineReady: boolean;
   healthDismissed: boolean;
   overlay: OverlayId;
+  settingsTab: SettingsTabId;
+  modelConfig: ModelProviderConfig;
   simulationSeed: SimulationSeed | null;
   desktop: DesktopState | null;
   view: WorkspaceView;
@@ -200,8 +205,19 @@ export interface WorkspaceActions {
   setChecked(ids: string[], checked: boolean): void;
   clearChecked(): void;
   setOverlay(overlay: OverlayId): void;
+  openSettings(tab?: SettingsTabId): void;
+  setModelConfig(config: ModelProviderConfig): void;
   dismissError(): void;
   dismissDiagnostics(): void;
+}
+
+export interface AgentPatchApplySummary {
+  appliedCount: number;
+  touchedPaths: string[];
+  beforeScore: number | null;
+  afterScore: number | null;
+  beforeBlockers: number;
+  afterBlockers: number;
 }
 
 /** 修复契约：编译、恢复、丢弃修复会话，以及内存沙盒试修与复检。 */
@@ -210,6 +226,7 @@ export interface RepairActions {
   restoreRepairSession(): Promise<void>;
   discardRepairSession(): void;
   applySandboxPatch(): Promise<void>;
+  applyAgentPatches(patches: ValidatedAgentPatch[]): Promise<AgentPatchApplySummary | null>;
   revertSandboxPatch(): Promise<void>;
 }
 

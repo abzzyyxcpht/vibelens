@@ -1,3 +1,4 @@
+import { applyValidatedPatches } from '../../core/agent/patchEngine';
 import { applyFixPreviews, buildFixPreview } from '../../core/compiler/fixPreview';
 import { aggregateBlastRadius, computeBlastRadius } from '../../core/graph/blastRadius';
 import { buildArchitectureGraph } from '../../core/graph/buildGraph';
@@ -271,6 +272,68 @@ export function createRepairActions(set: StoreSet, get: StoreGet): RepairActions
         );
       } catch (error) {
         notify(`沙盒试修复扫失败：${errorMessage(error)}`, { tone: 'danger', key: 'sandbox-patch' });
+      }
+    },
+
+    async applyAgentPatches(patches) {
+      const state = get();
+      if (state.files.length === 0) return null;
+      const safe = patches.filter((item) => item.status === 'safe');
+      if (safe.length === 0) {
+        notify('没有通过护栏校验的可应用补丁', { tone: 'warn', key: 'agent-patch' });
+        return null;
+      }
+      const beforeScore = state.healthSnapshot?.readiness ?? null;
+      const beforeBlockers = state.findings.filter((item) => item.severity === 'blocker').length;
+      const result = applyValidatedPatches(state.files, safe);
+      if (result.appliedCount === 0) {
+        notify('目标源码行已变更，未能应用所选补丁', { tone: 'warn', key: 'agent-patch' });
+        return null;
+      }
+
+      const originalFiles = state.sandboxPatch?.originalFiles ?? state.files;
+      const appliedRecords = safe.slice(0, result.appliedCount).map((item) => ({
+        findingId: item.id,
+        ruleId: item.ruleId,
+        file: item.file,
+        line: item.line,
+        title: item.title,
+      }));
+      const sandboxPatch: SandboxPatchState = {
+        originalFiles,
+        applied: [...(state.sandboxPatch?.applied ?? []), ...appliedRecords],
+        skipped: state.sandboxPatch?.skipped ?? [],
+        touchedPaths: [...new Set([...(state.sandboxPatch?.touchedPaths ?? []), ...result.touchedPaths])].sort(),
+        appliedAt: new Date().toISOString(),
+      };
+
+      try {
+        const applied = await rescanInMemory(
+          result.nextFiles,
+          sandboxPatch,
+          `可视化修复：已应用 ${result.appliedCount} 处守界补丁（${result.touchedPaths.length} 个文件）并完成复扫`,
+          set,
+          get,
+        );
+        if (!applied) return null;
+        const latest = get();
+        const afterScore = latest.healthSnapshot?.readiness ?? null;
+        const afterBlockers = latest.findings.filter((item) => item.severity === 'blocker').length;
+        notify(
+          `可视化修复完成 · 已应用 ${result.appliedCount} 处补丁 · 阻断 ${beforeBlockers} → ${afterBlockers}`,
+          { tone: 'ok', key: 'agent-patch' },
+        );
+        return {
+          appliedCount: result.appliedCount,
+          touchedPaths: result.touchedPaths,
+          beforeScore,
+          afterScore,
+          beforeBlockers,
+          afterBlockers,
+        };
+      } catch (error) {
+        notify(`可视化修复复扫失败：${errorMessage(error)}`, { tone: 'danger', key: 'agent-patch' });
+        return null;
       }
     },
 

@@ -485,7 +485,7 @@ export function GraphView() {
           <div className="loading-overlay">
             <div className="loading-box">
               <div className="loading-title">
-                <span>{progress?.label ?? '端侧处理中'}</span>
+                <span>{progress?.label ?? '正在分析'}</span>
                 <span>{progress && progress.total > 0 ? `${progress.done}/${progress.total}` : '—'}</span>
               </div>
               {percent !== null && (
@@ -493,7 +493,7 @@ export function GraphView() {
                   <div className="progress-fill" style={{ width: `${percent}%` }} />
                 </div>
               )}
-              <div className="loading-note">AST 解析在 Web Worker 内执行，源码不离开本机</div>
+              <div className="loading-note">正在构建架构依赖图与规则检查结果</div>
             </div>
           </div>
         )}

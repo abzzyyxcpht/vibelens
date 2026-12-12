@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { ChangeEvent, FormEvent, InputHTMLAttributes } from 'react';
+import { isProviderReady } from '../core/agent/providers';
 import { presetLabel } from '../core/audit/presets';
 import { formatKeys } from '../core/shortcuts';
 import { formatBytes, formatNumber } from '../core/utils/hash';
@@ -44,6 +45,8 @@ export function AccessBar() {
   const setTab = useAppStore((state) => state.setTab);
   const setView = useAppStore((state) => state.setView);
   const setOverlay = useAppStore((state) => state.setOverlay);
+  const openSettings = useAppStore((state) => state.openSettings);
+  const modelConfig = useAppStore((state) => state.modelConfig);
   const theme = useAppStore((state) => state.theme);
   const setTheme = useAppStore((state) => state.setTheme);
 
@@ -397,6 +400,19 @@ export function AccessBar() {
             <button
               type="button"
               role="menuitem"
+              onClick={() => {
+                closeMenu();
+                openSettings('model');
+              }}
+            >
+              <span>模型供应商</span>
+              <span className="menu-caption">
+                {isProviderReady(modelConfig) ? modelConfig.model : '配置模型'}
+              </span>
+            </button>
+            <button
+              type="button"
+              role="menuitem"
               disabled={!ready || semanticStatus === 'running'}
               title={semanticHint}
               onClick={() => {
@@ -411,10 +427,8 @@ export function AccessBar() {
                   : semanticStatus === 'running'
                     ? '进行中'
                     : semanticStatus === 'error'
-                      ? '失败'
-                      : semanticAvailability === 'unavailable'
-                        ? '未配置'
-                        : '联网 · 脱敏摘要'}
+                      ? '重试'
+                      : '可选增强'}
               </span>
             </button>
             <button
@@ -422,11 +436,11 @@ export function AccessBar() {
               role="menuitem"
               onClick={() => {
                 closeMenu();
-                setOverlay('settings');
+                openSettings('appearance');
               }}
             >
               <span>设置</span>
-              <span className="menu-caption">外观 / 动效 / 密度</span>
+              <span className="menu-caption">外观 / 模型 / 显示</span>
             </button>
             <button
               type="button"

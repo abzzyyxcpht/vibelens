@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { providerSummaryLabel } from '../core/agent/providers';
 import { formatNumber } from '../core/utils/hash';
 import { useAppStore } from '../state/store';
 
@@ -15,7 +16,7 @@ export function StatusBar() {
   const error = useAppStore((state) => state.error);
   const supplyStatus = useAppStore((state) => state.supplyStatus);
   const supplyStats = useAppStore((state) => state.supplyStats);
-  const semanticStatus = useAppStore((state) => state.semanticStatus);
+  const modelConfig = useAppStore((state) => state.modelConfig);
   const healthSnapshot = useAppStore((state) => state.healthSnapshot);
   const [detailsOpen, setDetailsOpen] = useState(false);
   const detailsRef = useRef<HTMLDivElement>(null);
@@ -36,13 +37,10 @@ export function StatusBar() {
   const supplyLabel =
     supplyStatus === 'loading'
       ? '核验中'
-      : supplyStatus === 'offline'
-        ? '离线兜底'
-        : supplyStatus === 'ready'
-          ? `已核验 ${supplyStats?.network ?? 0}`
-          : '待核验';
-  const modeLabel =
-    semanticStatus === 'done' ? '确定性 + 语义深诊' : semanticStatus === 'running' ? '深诊进行中' : '确定性引擎';
+      : supplyStatus === 'ready'
+        ? `已核验 ${supplyStats?.network ?? 0}`
+        : '待核验';
+  const modelLabel = providerSummaryLabel(modelConfig);
 
   const statusText =
     phase === 'idle'
@@ -71,7 +69,6 @@ export function StatusBar() {
       <div className="status-cell">
         <span className={`status-dot ${dotClass}`} />
         <strong>{statusText}</strong>
-        <span className="status-faint">端侧解析</span>
       </div>
       <div className="status-cell" title={`源码文件 ${formatNumber(files.length)} 个`}>
         文件 <strong>{formatNumber(files.length)}</strong>
@@ -106,27 +103,19 @@ export function StatusBar() {
         </button>
         {detailsOpen && (
           <div className="status-popover" role="dialog" aria-label="状态详情">
-            <div>
-              <span>环路</span>
+            <div title={cycleTitle}>
+              <span>循环依赖</span>
               <strong>
                 {graph.cycleComponentCount} 组 · {graph.cycleFileCount} 文件
               </strong>
             </div>
-            <div title={cycleTitle}>
-              <span>环内条目</span>
-              <strong>{graph.cycleMembers.length}</strong>
-            </div>
-            <div title={supplyStats?.errors.join('；') || '供应链核验状态（OSV / deps.dev / npm）'}>
-              <span>供应链</span>
+            <div title={supplyStats?.errors.join('；') || '依赖安全核验状态'}>
+              <span>依赖安全</span>
               <strong>{supplyLabel}</strong>
             </div>
-            <div title="语义深诊完成前保持确定性引擎模式，断网仍可用">
-              <span>模式</span>
-              <strong>{modeLabel}</strong>
-            </div>
-            <div title="所有解析与规则执行在浏览器内完成，源码不上传">
-              <span>隐私</span>
-              <strong>源码留在本机</strong>
+            <div>
+              <span>修复模型</span>
+              <strong>{modelLabel}</strong>
             </div>
           </div>
         )}

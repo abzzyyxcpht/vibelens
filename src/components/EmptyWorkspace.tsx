@@ -68,9 +68,6 @@ export function EmptyWorkspace() {
                 跟随样本导览 <Icon name="arrowRight" />
               </button>
             </div>
-            <span className="entry-local">
-              <Icon name="shield" /> 基础分析在本机运行，无需 API Key
-            </span>
           </div>
           <div className="entry-figure">
             <OpticalMarkPlate />
@@ -78,8 +75,8 @@ export function EmptyWorkspace() {
         </section>
         <dl className="entry-calibrations" aria-label="核心规格">
           <div>
-            <dt>内置确定性规则</dt>
-            <dd className="mono">{BUILTIN_RULE_COUNT} 条 · 0 Key</dd>
+            <dt>确定性规则</dt>
+            <dd className="mono">{BUILTIN_RULE_COUNT} 条安全与架构规则</dd>
           </div>
           <div>
             <dt>多栈解析</dt>
@@ -91,7 +88,7 @@ export function EmptyWorkspace() {
           </div>
           <div>
             <dt>闭环交付</dt>
-            <dd className="mono">TRAE 上下文包 · 契约 · 沙盒复检</dd>
+            <dd className="mono">智能体可视化修复 · TRAE 契约</dd>
           </div>
         </dl>
         {recent.length > 0 && (

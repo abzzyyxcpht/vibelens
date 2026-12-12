@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { defineConfig, loadEnv } from 'vite';
 import type { Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
+import { handleAgentChat } from './server/agentChatHandler';
 import { handleDeepAudit } from './server/deepAuditHandler';
 
 /** 本地 Vite 开发代理：与 Vercel Edge / EdgeOne Functions 共用同一个 handler。 */
@@ -11,6 +12,36 @@ function deepAuditDevProxy(env: Record<string, string | undefined>): Plugin {
     name: 'vibelens-deep-audit-dev-proxy',
     apply: 'serve',
     configureServer(server) {
+      server.middlewares.use('/api/agent-chat', async (req, res, next) => {
+        if (!req.method || !['POST', 'OPTIONS'].includes(req.method)) {
+          next();
+          return;
+        }
+        try {
+          const chunks: Buffer[] = [];
+          for await (const chunk of req) chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
+          const headers = new Headers();
+          for (const [key, value] of Object.entries(req.headers)) {
+            if (typeof value === 'string') headers.set(key, value);
+            else if (Array.isArray(value)) headers.set(key, value.join(','));
+          }
+          const url = `http://${req.headers.host ?? '127.0.0.1'}${req.url ?? '/api/agent-chat'}`;
+          const response = await handleAgentChat(
+            new Request(url, {
+              method: req.method,
+              headers,
+              body: req.method === 'OPTIONS' ? undefined : Buffer.concat(chunks),
+            }),
+          );
+          res.statusCode = response.status;
+          response.headers.forEach((value, key) => res.setHeader(key, value));
+          res.end(Buffer.from(await response.arrayBuffer()));
+        } catch {
+          res.statusCode = 502;
+          res.setHeader('Content-Type', 'application/json; charset=utf-8');
+          res.end(JSON.stringify({ ok: false, message: '中继调用失败' }));
+        }
+      });
       server.middlewares.use('/api/deep-audit', async (req, res, next) => {
         if (!req.method || !['GET', 'POST', 'OPTIONS'].includes(req.method)) {
           next();

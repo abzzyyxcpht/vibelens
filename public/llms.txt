@@ -4,7 +4,7 @@
 
 ## 能力边界
 
-- Layer 0（零 API Key、零付费、断网可用）：目录 / ZIP / 公开 GitHub 仓库 / 代码片段粘贴接入、真实 AST 解析、四层架构拓扑与依赖结构矩阵（DSM）、模块耦合象限、Tarjan SCC 与最小影响拆环建议、冲击波、48 条确定性规则审计、供应链核验（npm / PyPI / Go，可选联网）、TRAE 上下文手术包（AST 切片与 Token 压缩）、TRAE 修复契约与执行指令编译、沙盒试修实时复检、健康护照与蓝图导出；支持构建单文件离线 HTML（`release/VibeLens.html`）。
+- Layer 0（零 API Key、零付费、断网可用）：目录 / ZIP / 公开 GitHub 仓库 / 代码片段粘贴接入、真实 AST 解析、四层架构拓扑与依赖结构矩阵（DSM）、模块耦合象限、Tarjan SCC 与最小影响拆环建议、冲击波、48 条确定性规则审计、供应链核验（npm / PyPI / Go，可选联网）、内置四角色智能体可视化修复（含护栏越界防火墙与红绿 Diff 应用复扫）、TRAE 上下文手术包（AST 切片与 Token 压缩）、TRAE 修复契约与执行指令编译、健康护照与蓝图导出；设置页支持配置 11 家 OpenAI / Anthropic 兼容模型供应商（经 `/api/agent-chat` 同源中继或直连），支持构建单文件离线 HTML（`release/VibeLens.html`）。
 - 语义深诊（可选增强）：只发送 AST 预切片（≤16000 字符），Key 仅存在于服务端环境变量，前端只调用同源 `/api/deep-audit`。
 - 多技术栈：JS / TS / JSX / TSX、Vue SFC（script / template / style 拆分）、Python 静态解析（导入、FastAPI / Flask 路由、密钥、eval/exec/subprocess、pickle/yaml/torch 反序列化、TLS/调试配置）、Go 静态解析（导入、`go.mod` 模块解析与供应链、HTTP 路由与端点、命令/模板/TLS/密钥）、CSS / HTML / JSON / Markdown / SQL。
 - 约束：最多 400 文件、单文件 320 KB、总量 12 MB、ZIP 24 MB；超出即拒绝并提示。

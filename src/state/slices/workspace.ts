@@ -1,3 +1,4 @@
+import { saveModelProviderConfig } from '../../core/agent/providers';
 import { computeBlastRadius, computePackageBlastRadius } from '../../core/graph/blastRadius';
 import { packageFixForEvidence } from '../../core/supply/findings';
 import { INITIAL, applyThemePreference } from '../storeInitial';
@@ -57,6 +58,21 @@ export function createWorkspaceActions(set: StoreSet, get: StoreGet): WorkspaceA
       });
     },
 
+    openSettings(tab = 'appearance') {
+      set({
+        overlay: 'settings',
+        settingsTab: tab,
+        sourcePathOverride: null,
+        sourceLineOverride: null,
+        ruleFocus: null,
+      });
+    },
+
+    setModelConfig(config) {
+      saveModelProviderConfig(config);
+      set({ modelConfig: config });
+    },
+
     setView(view) {
       set({ view });
       persist('vibelens.view', view);
@@ -69,8 +85,8 @@ export function createWorkspaceActions(set: StoreSet, get: StoreGet): WorkspaceA
     },
 
     reset() {
-      // 返回首页不改变外观偏好，理由同 ingestRaw。
-      set({ ...INITIAL, theme: get().theme });
+      // 返回首页不改变外观与模型供应商配置，理由同 ingestRaw。
+      set({ ...INITIAL, theme: get().theme, modelConfig: get().modelConfig });
     },
 
     focusFinding(id, options = {}) {
