@@ -461,7 +461,8 @@ export function AccessBar() {
               <div>
                 <kbd>1</kbd>
                 <kbd>2</kbd>
-                <kbd>3</kbd> 切换样本
+                <kbd>3</kbd>
+                <kbd>4</kbd> 切换样本
               </div>
               <div>
                 <kbd>Esc</kbd> 关闭浮层

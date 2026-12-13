@@ -38,7 +38,7 @@ export interface SlashCommandSpec {
   description: string;
   prompt: string;
   kind: 'prompt' | 'action';
-  actionId?: 'compile-contract' | 'open-capsule' | 'open-model';
+  actionId?: 'compile-contract' | 'open-capsule' | 'open-model' | 'clear-session';
 }
 
 export const AGENT_SLASH_COMMANDS: SlashCommandSpec[] = [
@@ -96,10 +96,18 @@ export const AGENT_SLASH_COMMANDS: SlashCommandSpec[] = [
   {
     command: '/model',
     label: '切换模型供应商',
-    description: '在设置中切换 DeepSeek / 豆包 / 千问 / Claude / OpenAI / Ollama',
+    description: '在设置中切换 DeepSeek / 豆包 / 千问 / Gemini / Claude / OpenAI / Ollama',
     prompt: '',
     kind: 'action',
     actionId: 'open-model',
+  },
+  {
+    command: '/clear',
+    label: '清空当前会话',
+    description: '重置左侧对话记录与右侧待审变更列表，开启全新会话',
+    prompt: '',
+    kind: 'action',
+    actionId: 'clear-session',
   },
 ];
 
@@ -317,4 +325,163 @@ export function filterSlashCommands(query: string): SlashCommandSpec[] {
       item.label.toLowerCase().includes(needle) ||
       item.description.toLowerCase().includes(needle),
   );
+}
+
+export interface InlineDiffSegment {
+  text: string;
+  changed: boolean;
+}
+
+function tokenizeDiffLine(str: string): string[] {
+  return str.match(/[A-Za-z0-9_$]+|\s+|[^\w\s]/g) ?? [];
+}
+
+/**
+ * 确定性词法级行内差异（按标识符/标点/空白分词后裁剪公共前后缀）：
+ * 避免如 False -> True 被切成 Fals / Tru，让单行变化片段在深石墨 Diff 面板中一目了然。
+ */
+export function computeInlineDiffSegments(
+  before: string,
+  after: string,
+): { before: InlineDiffSegment[]; after: InlineDiffSegment[] } {
+  if (before === after) {
+    return {
+      before: before ? [{ text: before, changed: false }] : [],
+      after: after ? [{ text: after, changed: false }] : [],
+    };
+  }
+  const leftTokens = tokenizeDiffLine(before);
+  const rightTokens = tokenizeDiffLine(after);
+  const maxPrefix = Math.min(leftTokens.length, rightTokens.length);
+  let prefix = 0;
+  while (prefix < maxPrefix && leftTokens[prefix] === rightTokens[prefix]) {
+    prefix += 1;
+  }
+  let suffix = 0;
+  const maxSuffix = Math.min(leftTokens.length - prefix, rightTokens.length - prefix);
+  while (
+    suffix < maxSuffix &&
+    leftTokens[leftTokens.length - 1 - suffix] === rightTokens[rightTokens.length - 1 - suffix]
+  ) {
+    suffix += 1;
+  }
+
+  const build = (tokens: string[]): InlineDiffSegment[] => {
+    const out: InlineDiffSegment[] = [];
+    const midEnd = tokens.length - suffix;
+    const preText = tokens.slice(0, prefix).join('');
+    const midText = tokens.slice(prefix, midEnd).join('');
+    const sufText = tokens.slice(midEnd).join('');
+    if (preText) out.push({ text: preText, changed: false });
+    if (midText) out.push({ text: midText, changed: true });
+    if (sufText) out.push({ text: sufText, changed: false });
+    return out;
+  };
+
+  return {
+    before: build(leftTokens),
+    after: build(rightTokens),
+  };
+}
+
+/** 提取输入框末尾正在输入的 `@文件` 联想词（如 `"检查 @Comm"` -> `{ query: "Comm", start: 3 }`）。 */
+export function extractActiveMention(input: string): { query: string; start: number } | null {
+  const match = /(?:^|\s)@([^\s@]*)$/.exec(input);
+  if (!match) return null;
+  const token = match[0];
+  const atOffset = token.lastIndexOf('@');
+  return {
+    query: match[1] ?? '',
+    start: match.index + atOffset,
+  };
+}
+
+/** 按文件名与路径匹配 `@` 联想文件列表（确定性排序：未挂载优先、文件名匹配优先、路径码点序兜底）。 */
+export function filterAttachFiles(
+  files: SourceFile[],
+  query: string,
+  attachedPaths: string[] = [],
+  limit = 8,
+): SourceFile[] {
+  const needle = query.trim().toLowerCase();
+  const attached = new Set(attachedPaths);
+  const scored: { file: SourceFile; rank: number }[] = [];
+
+  for (const file of files) {
+    const lowerPath = file.path.toLowerCase();
+    const slash = lowerPath.lastIndexOf('/');
+    const base = slash >= 0 ? lowerPath.slice(slash + 1) : lowerPath;
+    if (needle) {
+      if (base.startsWith(needle)) {
+        scored.push({ file, rank: 0 });
+      } else if (base.includes(needle)) {
+        scored.push({ file, rank: 1 });
+      } else if (lowerPath.includes(needle)) {
+        scored.push({ file, rank: 2 });
+      }
+    } else {
+      scored.push({ file, rank: 0 });
+    }
+  }
+
+  scored.sort(
+    (a, b) =>
+      a.rank - b.rank ||
+      Number(attached.has(a.file.path)) - Number(attached.has(b.file.path)) ||
+      a.file.path.localeCompare(b.file.path),
+  );
+  return scored.slice(0, limit).map((item) => item.file);
+}
+
+export interface AgentSessionExportTurn {
+  role: 'user' | 'assistant';
+  who: string;
+  sourceLabel?: string;
+  text: string;
+  steps?: AgentToolStep[];
+}
+
+/** 将当前智能体修复会话、工具调用轨迹与守界补丁导出为可审阅的工程审计 Markdown。 */
+export function renderAgentSessionMarkdown(input: {
+  projectLabel: string;
+  providerLabel: string;
+  targetPaths: string[];
+  frozenPaths: string[];
+  turns: AgentSessionExportTurn[];
+  patches: ValidatedAgentPatch[];
+}): string {
+  const lines: string[] = [
+    `# 码镜 VibeLens · 智能体修复审计记录`,
+    '',
+    `- 项目：\`${input.projectLabel}\``,
+    `- 执行引擎：\`${input.providerLabel}\``,
+    `- 允许修改靶点（${input.targetPaths.length}）：${input.targetPaths.map((p) => `\`${p}\``).join('、') || '无'}`,
+    `- 绝对冻结白名单（${input.frozenPaths.length}）：${input.frozenPaths.slice(0, 12).map((p) => `\`${p}\``).join('、') || '无'}`,
+    '',
+    '## 执行对话与工具轨迹',
+    '',
+  ];
+
+  for (const [idx, turn] of input.turns.entries()) {
+    lines.push(
+      `### ${idx + 1}. ${turn.role === 'user' ? '指令' : turn.who}${turn.sourceLabel ? `（${turn.sourceLabel}）` : ''}`,
+      '',
+    );
+    if (turn.steps && turn.steps.length > 0) {
+      lines.push('| 工具 | 参数摘要 | 状态 | 耗时 | 说明 |');
+      lines.push('|---|---|---|---|---|');
+      for (const step of turn.steps) {
+        lines.push(`| \`${step.tool}\` | \`${step.argsSummary}\` | ${step.status} | ${step.durationMs}ms | ${step.detail} |`);
+      }
+      lines.push('');
+    }
+    lines.push(turn.text, '');
+  }
+
+  const combined = buildCombinedUnifiedPatch(input.patches);
+  if (combined) {
+    lines.push('## 已通过护栏校验的统一补丁（.patch）', '', '```diff', combined.trimEnd(), '```', '');
+  }
+
+  return lines.join('\n');
 }

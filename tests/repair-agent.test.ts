@@ -11,8 +11,13 @@ import {
   buildRealToolTrace,
   buildSplitDiffPairs,
   computeAgentContextBudget,
+  computeInlineDiffSegments,
+  extractActiveMention,
+  filterAttachFiles,
   filterSlashCommands,
+  renderAgentSessionMarkdown,
 } from '../src/core/agent/workbench';
+import { buildFixPreview } from '../src/core/compiler/fixPreview';
 import {
   defaultModelConfig,
   isProviderReady,
@@ -42,6 +47,9 @@ describe('多模型供应商配置与端点归一化', () => {
     expect(normalizeEndpointUrl('https://open.bigmodel.cn/api/paas/v4', 'openai')).toBe(
       'https://open.bigmodel.cn/api/paas/v4/chat/completions',
     );
+    expect(normalizeEndpointUrl('https://generativelanguage.googleapis.com/v1beta/openai', 'openai')).toBe(
+      'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions',
+    );
     expect(normalizeEndpointUrl('https://api.anthropic.com/v1', 'anthropic')).toBe(
       'https://api.anthropic.com/v1/messages',
     );
@@ -51,7 +59,7 @@ describe('多模型供应商配置与端点归一化', () => {
   });
 
   it('内置供应商预设完整，Ollama 免密钥就绪、云端供应商需密钥就绪', () => {
-    expect(PROVIDER_PRESETS.length).toBeGreaterThanOrEqual(10);
+    expect(PROVIDER_PRESETS.length).toBeGreaterThanOrEqual(12);
     expect(REPAIR_AGENTS).toHaveLength(4);
 
     const ollama = defaultModelConfig('ollama');
@@ -227,8 +235,89 @@ describe('智能体补丁护栏防火墙与可视化修复引擎', () => {
     });
     expect(steps.map((s) => s.tool)).toEqual(['inspect_ast_graph', 'trace_blast_radius', 'guardrail_firewall']);
 
-    expect(filterSlashCommands('/').length).toBeGreaterThanOrEqual(7);
+    expect(filterSlashCommands('/').length).toBeGreaterThanOrEqual(8);
     expect(filterSlashCommands('/fix')[0]?.command).toBe('/fix');
+    expect(filterSlashCommands('/clear')[0]?.actionId).toBe('clear-session');
     expect(filterSlashCommands('hello')).toEqual([]);
+  });
+
+  it('支持字符级行内差异、@文件行内联想、会话 Markdown 审计导出与 Vue v-html 守界补丁', () => {
+    const intra = computeInlineDiffSegments(
+      'requests.get(url, verify=False)',
+      'requests.get(url, verify=True)',
+    );
+    expect(intra.before.find((s) => s.changed)?.text).toBe('False');
+    expect(intra.after.find((s) => s.changed)?.text).toBe('True');
+
+    const mention = extractActiveMention('请检查 @Comm');
+    expect(mention).toEqual({ query: 'Comm', start: 4 });
+    expect(extractActiveMention('mail@example.com')).toBeNull();
+
+    const analysis = analyzeSample('xss-coupling-lab');
+    const matchedFiles = filterAttachFiles(analysis.files, 'comm', [], 5);
+    expect(matchedFiles[0]?.path).toBe('src/features/comments/CommentBoard.jsx');
+
+    const res = runDeterministicRepairAgent({
+      agentId: 'surgeon',
+      userPrompt: '/fix',
+      selectedFindings: analysis.audit.findings.filter((f) => f.severity === 'blocker'),
+      allFindings: analysis.audit.findings,
+      files: analysis.files,
+      graph: analysis.graph,
+      allowedTargets: new Set(),
+      frozenPaths: new Set(),
+    });
+    const sessionMd = renderAgentSessionMarkdown({
+      projectLabel: 'xss-coupling-lab',
+      providerLabel: '内置确定性修复引擎',
+      targetPaths: ['src/features/comments/CommentBoard.jsx'],
+      frozenPaths: ['src/state/session.js'],
+      turns: [{ role: 'assistant', who: '安全手术官', text: res.text }],
+      patches: res.patches,
+    });
+    expect(sessionMd).toContain('# 码镜 VibeLens · 智能体修复审计记录');
+    expect(sessionMd).toContain('```diff');
+
+    // Vue v-html 确定性最小补丁与防火墙拦截
+    const vueFile = {
+      path: 'src/components/Notice.vue',
+      content: '<template>\n  <div v-html="notice"></div>\n</template>\n',
+      language: 'vue' as const,
+      bytes: 52,
+      loc: 3,
+    };
+    const vuePreview = buildFixPreview(
+      {
+        id: 'f-vue',
+        ruleId: 'XSS-002',
+        category: 'xss',
+        severity: 'blocker',
+        confidence: 'high',
+        origin: 'rule',
+        cwe: 'CWE-79',
+        title: 'Vue 原始 HTML 注入',
+        detail: 'v-html 存在 XSS 风险',
+        suggestion: '改为 v-text',
+        file: vueFile.path,
+        line: 2,
+        column: 3,
+        excerpt: '<div v-html="notice"></div>',
+        scope: { kind: 'file' },
+      },
+      [vueFile],
+    );
+    expect(vuePreview?.patch.replacement).toContain('v-text="notice"');
+
+    const unsafeVue = validateAgentPatch(
+      {
+        file: vueFile.path,
+        line: 2,
+        original: '  <div v-html="notice"></div>',
+        replacement: '  <span v-html="raw"></span>',
+      },
+      { files: [vueFile], allowedTargets: new Set([vueFile.path]), frozenPaths: new Set() },
+      0,
+    );
+    expect(unsafeVue.status).toBe('blocked-unsafe');
   });
 });

@@ -184,6 +184,17 @@ export function RiskDetail() {
           <span>{checked ? '已纳入修复' : '待处理'}</span>
         </div>
         <div className="risk-detail-actions">
+          <button
+            className="btn primary"
+            type="button"
+            onClick={() => {
+              setChecked([finding.id], true);
+              setView('repair');
+            }}
+          >
+            <Icon name="zap" size={15} />
+            智能体修复
+          </button>
           <button className="btn" type="button" onClick={() => setOverlay('source')}>
             <Icon name="locate" size={15} />
             定位源码

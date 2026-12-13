@@ -328,9 +328,29 @@ function xssPreview(finding: Finding, file: SourceFile, lines: string[]): FixPre
         replaced,
       );
     }
+    if (/\.vue$/i.test(file.path) && /\bv-html\s*=/.test(original)) {
+      return makePreview(
+        finding,
+        file,
+        lines,
+        'Vue v-html 改为受控 v-text 渲染',
+        '将原始 HTML 指令 v-html 替换为自动转义的 v-text，阻断模板注入风险（CWE-79）。',
+        original.replace(/\bv-html(\s*=)/, 'v-text$1'),
+      );
+    }
   }
 
   if (finding.ruleId === 'XSS-002' || /inner|html|DOM/i.test(`${finding.ruleId} ${finding.title}`)) {
+    if (/\.vue$/i.test(file.path) && /\bv-html\s*=/.test(original)) {
+      return makePreview(
+        finding,
+        file,
+        lines,
+        'Vue v-html 改为受控 v-text 渲染',
+        '将原始 HTML 指令 v-html 替换为自动转义的 v-text，阻断模板注入风险（CWE-79）。',
+        original.replace(/\bv-html(\s*=)/, 'v-text$1'),
+      );
+    }
     if (/\.(innerHTML|outerHTML)\b/.test(original)) {
       return makePreview(
         finding,

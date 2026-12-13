@@ -56,6 +56,7 @@ const UNSAFE_REPLACEMENT_PATTERNS: { pattern: RegExp; reason: string }[] = [
   { pattern: /\beval\s*\(/, reason: '补丁引入了 eval 动态执行' },
   { pattern: /\bnew\s+Function\s*\(/, reason: '补丁引入了 new Function 动态执行' },
   { pattern: /\bdangerouslySetInnerHTML\b/, reason: '补丁引入了 dangerouslySetInnerHTML' },
+  { pattern: /\bv-html\s*=/, reason: '补丁引入了 Vue v-html 原始 HTML 注入' },
   { pattern: /\.innerHTML\s*=/, reason: '补丁引入了 innerHTML 原始写入' },
   { pattern: /InsecureSkipVerify\s*:\s*true/, reason: '补丁禁用了 Go TLS 证书校验' },
   { pattern: /\bverify\s*=\s*False\b/, reason: '补丁关闭了 Python TLS 校验' },

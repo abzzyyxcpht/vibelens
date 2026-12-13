@@ -96,6 +96,17 @@ export const PROVIDER_PRESETS: ProviderPreset[] = [
     hint: '长上下文代码推理表现稳定。',
   },
   {
+    id: 'gemini',
+    name: 'Google Gemini',
+    region: '国际',
+    protocol: 'openai',
+    baseUrl: 'https://generativelanguage.googleapis.com/v1beta/openai',
+    defaultModel: 'gemini-2.5-flash',
+    models: ['gemini-2.5-flash', 'gemini-2.5-pro'],
+    requiresKey: true,
+    hint: 'Google 官方 OpenAI 兼容端点，免费层额度适合日常代码审查。',
+  },
+  {
     id: 'openai',
     name: 'OpenAI',
     region: '国际',
@@ -187,7 +198,7 @@ export function normalizeEndpointUrl(rawBaseUrl: string, protocol: ModelProtocol
     return `${trimmed}/v1/messages`;
   }
   if (/\/chat\/completions$/i.test(trimmed)) return trimmed;
-  if (/\/(v\d+|compatible-mode\/v\d+|paas\/v\d+|api\/v\d+)$/i.test(trimmed)) {
+  if (/\/(v\d+[a-z]*|v\d+[a-z]*\/openai|openai|compatible-mode\/v\d+|paas\/v\d+|api\/v\d+)$/i.test(trimmed)) {
     return `${trimmed}/chat/completions`;
   }
   return `${trimmed}/v1/chat/completions`;

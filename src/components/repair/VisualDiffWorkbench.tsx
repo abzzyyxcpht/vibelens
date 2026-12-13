@@ -1,13 +1,32 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import type { PatchGuardStatus, ValidatedAgentPatch } from '../../core/agent/patchEngine';
-import { buildCombinedUnifiedPatch, buildSplitDiffPairs } from '../../core/agent/workbench';
+import {
+  buildCombinedUnifiedPatch,
+  buildSplitDiffPairs,
+  computeInlineDiffSegments,
+  type InlineDiffSegment,
+} from '../../core/agent/workbench';
 import { downloadText } from '../../core/ingest/download';
 import { SEVERITY_LABEL, type Finding } from '../../core/types';
 import { basename } from '../../core/utils/path';
+import { copyWithFeedback } from '../../lib/clipboard';
 import { safeFileName } from '../../lib/export';
 import type { AgentPatchApplySummary, SandboxPatchState } from '../../state/storeTypes';
 import { notify } from '../../state/toast';
 import { Icon } from '../icons';
+
+function renderInlineSegments(segments: InlineDiffSegment[], highlightClass: string) {
+  if (segments.length === 0) return ' ';
+  return segments.map((seg, idx) =>
+    seg.changed ? (
+      <mark key={idx} className={highlightClass}>
+        {seg.text}
+      </mark>
+    ) : (
+      <span key={idx}>{seg.text}</span>
+    ),
+  );
+}
 
 const GUARD_LABEL: Record<PatchGuardStatus, string> = {
   safe: '守界通过',
@@ -22,6 +41,9 @@ export interface VisualDiffWorkbenchProps {
   patches: ValidatedAgentPatch[];
   selectedPatchIds: Record<string, boolean>;
   onTogglePatch: (patchId: string) => void;
+  onEditPatch: (patchId: string, nextReplacement: string) => void;
+  onResetPatch: (patchId: string) => void;
+  editedPatchIds: Record<string, boolean>;
   onSelectAllSafe: (checked: boolean) => void;
   onApplySelected: () => void;
   onGenerateQuickFix: () => void;
@@ -47,6 +69,9 @@ export function VisualDiffWorkbench({
   patches,
   selectedPatchIds,
   onTogglePatch,
+  onEditPatch,
+  onResetPatch,
+  editedPatchIds,
   onSelectAllSafe,
   onApplySelected,
   onGenerateQuickFix,
@@ -67,6 +92,7 @@ export function VisualDiffWorkbench({
 }: VisualDiffWorkbenchProps) {
   const [rightTab, setRightTab] = useState<'diff' | 'guard' | 'targets'>('diff');
   const [diffLayout, setDiffLayout] = useState<'unified' | 'split'>('split');
+  const [editingPatchId, setEditingPatchId] = useState<string | null>(null);
 
   const safePatches = useMemo(() => patches.filter((item) => item.status === 'safe'), [patches]);
   const blockedPatches = useMemo(() => patches.filter((item) => item.status !== 'safe'), [patches]);
@@ -272,7 +298,10 @@ export function VisualDiffWorkbench({
                 {patches.map((patch) => {
                   const canApply = patch.status === 'safe';
                   const approved = canApply && Boolean(selectedPatchIds[patch.id]);
+                  const isEditing = editingPatchId === patch.id;
+                  const wasEdited = Boolean(editedPatchIds[patch.id]);
                   const splitPairs = diffLayout === 'split' ? buildSplitDiffPairs(patch.diffRows) : [];
+                  const canEditLine = patch.replacement !== null && patch.status !== 'blocked-frozen' && patch.status !== 'blocked-scope';
 
                   return (
                     <article
@@ -288,6 +317,26 @@ export function VisualDiffWorkbench({
                           <span className={`guard-stamp state-${patch.status}`}>
                             {GUARD_LABEL[patch.status]}
                           </span>
+                          {canEditLine && (
+                            <button
+                              type="button"
+                              className={`vdiff-tool-btn${isEditing ? ' on' : ''}`}
+                              aria-expanded={isEditing}
+                              onClick={() => setEditingPatchId(isEditing ? null : patch.id)}
+                            >
+                              {isEditing ? '收起微调' : '微调'}
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            className="vdiff-tool-btn"
+                            onClick={() => {
+                              const single = buildCombinedUnifiedPatch([patch]);
+                              if (single) void copyWithFeedback(single, `已复制 ${basename(patch.file)}:${patch.line} 的补丁 Diff`);
+                            }}
+                          >
+                            复制
+                          </button>
                           {canApply && (
                             <button
                               type="button"
@@ -312,38 +361,93 @@ export function VisualDiffWorkbench({
                         <span>{patch.status === 'safe' ? patch.rationale : patch.guardNote}</span>
                       </div>
 
+                      {isEditing && patch.replacement !== null && (
+                        <div className="vdiff-edit-bar">
+                          <div className="vdiff-edit-head">
+                            <span>实时微调替换行（每次键入自动重跑护栏越界与二次安全审计）</span>
+                            {wasEdited && (
+                              <button
+                                type="button"
+                                className="text-btn"
+                                onClick={() => onResetPatch(patch.id)}
+                              >
+                                恢复原建议
+                              </button>
+                            )}
+                          </div>
+                          <input
+                            type="text"
+                            className="vdiff-edit-input mono"
+                            aria-label={`微调 ${patch.file} 第 ${patch.line} 行补丁`}
+                            value={patch.replacement}
+                            onChange={(event) => onEditPatch(patch.id, event.target.value)}
+                            spellCheck={false}
+                          />
+                        </div>
+                      )}
+
                       {diffLayout === 'split' ? (
                         <div className="vdiff-bench split mono" aria-label={`${basename(patch.file)} 双栏差异`}>
                           <div className="vdiff-split-head">
                             <span>修改前（原源码）</span>
                             <span>修改后（拟应用）</span>
                           </div>
-                          {splitPairs.map((pair, idx) => (
-                            <div key={idx} className="vdiff-split-row">
-                              <div className={`vdiff-cell side-${pair.leftKind}`}>
-                                <span className="vdiff-ln">{pair.leftLine ?? ''}</span>
-                                <span className="vdiff-sig">{pair.leftKind === 'del' ? '−' : ' '}</span>
-                                <span className="vdiff-code">{pair.leftText || ' '}</span>
+                          {splitPairs.map((pair, idx) => {
+                            const intra =
+                              pair.leftKind === 'del' && pair.rightKind === 'add'
+                                ? computeInlineDiffSegments(pair.leftText, pair.rightText)
+                                : null;
+                            return (
+                              <div key={idx} className="vdiff-split-row">
+                                <div className={`vdiff-cell side-${pair.leftKind}`}>
+                                  <span className="vdiff-ln">{pair.leftLine ?? ''}</span>
+                                  <span className="vdiff-sig">{pair.leftKind === 'del' ? '−' : ' '}</span>
+                                  <span className="vdiff-code">
+                                    {intra
+                                      ? renderInlineSegments(intra.before, 'vdiff-hl-del')
+                                      : pair.leftText || ' '}
+                                  </span>
+                                </div>
+                                <div className={`vdiff-cell side-${pair.rightKind}`}>
+                                  <span className="vdiff-ln">{pair.rightLine ?? ''}</span>
+                                  <span className="vdiff-sig">{pair.rightKind === 'add' ? '+' : ' '}</span>
+                                  <span className="vdiff-code">
+                                    {intra
+                                      ? renderInlineSegments(intra.after, 'vdiff-hl-add')
+                                      : pair.rightText || ' '}
+                                  </span>
+                                </div>
                               </div>
-                              <div className={`vdiff-cell side-${pair.rightKind}`}>
-                                <span className="vdiff-ln">{pair.rightLine ?? ''}</span>
-                                <span className="vdiff-sig">{pair.rightKind === 'add' ? '+' : ' '}</span>
-                                <span className="vdiff-code">{pair.rightText || ' '}</span>
-                              </div>
-                            </div>
-                          ))}
+                            );
+                          })}
                         </div>
                       ) : (
                         <div className="vdiff-bench unified mono" aria-label={`${basename(patch.file)} 统一差异`}>
-                          {patch.diffRows.map((row, idx) => (
-                            <div key={idx} className={`vdiff-u-row side-${row.kind}`}>
-                              <span className="vdiff-ln">{row.lineNumber}</span>
-                              <span className="vdiff-sig">
-                                {row.kind === 'del' ? '−' : row.kind === 'add' ? '+' : ' '}
-                              </span>
-                              <span className="vdiff-code">{row.text || ' '}</span>
-                            </div>
-                          ))}
+                          {patch.diffRows.map((row, idx) => {
+                            const prev = patch.diffRows[idx - 1];
+                            const next = patch.diffRows[idx + 1];
+                            let content: ReactNode = row.text || ' ';
+                            if (row.kind === 'del' && next?.kind === 'add') {
+                              content = renderInlineSegments(
+                                computeInlineDiffSegments(row.text, next.text).before,
+                                'vdiff-hl-del',
+                              );
+                            } else if (row.kind === 'add' && prev?.kind === 'del') {
+                              content = renderInlineSegments(
+                                computeInlineDiffSegments(prev.text, row.text).after,
+                                'vdiff-hl-add',
+                              );
+                            }
+                            return (
+                              <div key={idx} className={`vdiff-u-row side-${row.kind}`}>
+                                <span className="vdiff-ln">{row.lineNumber}</span>
+                                <span className="vdiff-sig">
+                                  {row.kind === 'del' ? '−' : row.kind === 'add' ? '+' : ' '}
+                                </span>
+                                <span className="vdiff-code">{content}</span>
+                              </div>
+                            );
+                          })}
                         </div>
                       )}
                     </article>

@@ -1,6 +1,8 @@
 import { useMemo, useState } from 'react';
 import {
   AGENT_EXECUTION_MODES,
+  extractActiveMention,
+  filterAttachFiles,
   filterSlashCommands,
   type AgentExecutionMode,
   type SlashCommandSpec,
@@ -48,11 +50,20 @@ export function AgentComposer({
   onOpenModelSettings,
 }: AgentComposerProps) {
   const [slashIndex, setSlashIndex] = useState(0);
+  const [mentionIndex, setMentionIndex] = useState(0);
   const [pickerOpen, setPickerOpen] = useState(false);
 
   const slashMatches = useMemo(() => filterSlashCommands(value), [value]);
   const slashOpen = value.trimStart().startsWith('/') && slashMatches.length > 0;
   const safeSlashIndex = slashMatches.length > 0 ? slashIndex % slashMatches.length : 0;
+
+  const activeMention = useMemo(() => (slashOpen ? null : extractActiveMention(value)), [slashOpen, value]);
+  const mentionMatches = useMemo(
+    () => (activeMention ? filterAttachFiles(files, activeMention.query, attachedPaths, 8) : []),
+    [activeMention, files, attachedPaths],
+  );
+  const mentionOpen = activeMention !== null && mentionMatches.length > 0;
+  const safeMentionIndex = mentionMatches.length > 0 ? mentionIndex % mentionMatches.length : 0;
 
   const sortedFiles = useMemo(
     () => [...files].sort((a, b) => a.path.localeCompare(b.path)).slice(0, 60),
@@ -67,6 +78,17 @@ export function AgentComposer({
     } else {
       onSubmit(cmd.prompt);
     }
+  };
+
+  const applyMention = (file: SourceFile) => {
+    if (!attachedPaths.includes(file.path)) {
+      onToggleAttach(file.path);
+    }
+    if (activeMention) {
+      const before = value.slice(0, activeMention.start).trimEnd();
+      onChange(before ? `${before} ` : '');
+    }
+    setMentionIndex(0);
   };
 
   return (
@@ -90,6 +112,31 @@ export function AgentComposer({
               <span>{cmd.description}</span>
             </button>
           ))}
+        </div>
+      )}
+
+      {mentionOpen && (
+        <div className="slash-menu mention-menu" role="listbox" aria-label="快捷挂载文件建议">
+          {mentionMatches.map((file, idx) => {
+            const attached = attachedPaths.includes(file.path);
+            return (
+              <button
+                key={file.path}
+                type="button"
+                role="option"
+                aria-selected={idx === safeMentionIndex}
+                className={`mention-item${idx === safeMentionIndex ? ' active' : ''}`}
+                onMouseDown={(event) => {
+                  event.preventDefault();
+                  applyMention(file);
+                }}
+              >
+                <code className="mono">@{basename(file.path)}</code>
+                <span className="mono">{file.path}</span>
+                <em>{attached ? '已挂载' : 'Enter 挂载'}</em>
+              </button>
+            );
+          })}
         </div>
       )}
 
@@ -127,6 +174,10 @@ export function AgentComposer({
           event.preventDefault();
           if (slashOpen && slashMatches[safeSlashIndex]) {
             runSlash(slashMatches[safeSlashIndex]);
+            return;
+          }
+          if (mentionOpen && mentionMatches[safeMentionIndex]) {
+            applyMention(mentionMatches[safeMentionIndex]);
             return;
           }
           onSubmit(value);
@@ -173,10 +224,11 @@ export function AgentComposer({
           value={value}
           rows={2}
           aria-label="向修复智能体发送指令"
-          placeholder={`向「${personaName}」下达指令，输入 / 唤起命令菜单（Ctrl / ⌘ + Enter 执行）`}
+          placeholder={`向「${personaName}」下达指令，输入 / 唤起命令或 @ 挂载文件（Ctrl / ⌘ + Enter 执行）`}
           onChange={(event) => {
             onChange(event.target.value);
             setSlashIndex(0);
+            setMentionIndex(0);
           }}
           onKeyDown={(event) => {
             if (slashOpen) {
@@ -198,6 +250,28 @@ export function AgentComposer({
               if (event.key === 'Enter' && !event.shiftKey) {
                 event.preventDefault();
                 runSlash(slashMatches[safeSlashIndex]);
+                return;
+              }
+            }
+            if (mentionOpen) {
+              if (event.key === 'ArrowDown') {
+                event.preventDefault();
+                setMentionIndex((i) => (i + 1) % mentionMatches.length);
+                return;
+              }
+              if (event.key === 'ArrowUp') {
+                event.preventDefault();
+                setMentionIndex((i) => (i - 1 + mentionMatches.length) % mentionMatches.length);
+                return;
+              }
+              if (event.key === 'Escape' && activeMention) {
+                event.preventDefault();
+                onChange(value.slice(0, activeMention.start));
+                return;
+              }
+              if ((event.key === 'Enter' && !event.shiftKey) || event.key === 'Tab') {
+                event.preventDefault();
+                applyMention(mentionMatches[safeMentionIndex]);
                 return;
               }
             }

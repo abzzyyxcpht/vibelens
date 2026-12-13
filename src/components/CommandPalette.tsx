@@ -98,10 +98,10 @@ export function CommandPalette({ onClose }: { onClose(): void }) {
         'model-provider',
         '操作',
         '配置模型供应商',
-        '设置 DeepSeek / 豆包 / 通义千问 / OpenAI / Claude / Ollama 等接口',
+        '设置 DeepSeek / 豆包 / 通义千问 / Gemini / OpenAI / Claude / Ollama 等 12 家接口',
         'zap',
         () => state.openSettings('model'),
-        'llm model provider api deepseek openai claude ollama qwen doubao',
+        'llm model provider api deepseek gemini openai claude ollama qwen doubao kimi',
       );
       add(
         'context-capsule',

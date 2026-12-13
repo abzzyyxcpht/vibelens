@@ -1,248 +1,522 @@
 {
-  "schema": "vibelens.workspace-ui/2",
-  "measuredAt": "2026-12-12T20:00:43+08:00",
-  "bundleSHA256": {
-    "index-DBfWpctT.js": "303d817d82e6d77fe63a02bd1d7d9755b8e7fe04afdef951357f7587fc9757cc",
-    "index-EqL6DZOz.css": "75de278d402fdfdd9f90f203dd620e5eaafe3f5e99c1ec500d56295d18bf3f79"
+  "375-gallery": {
+    "pages": {
+      "landing": {
+        "samples": 21,
+        "min": 6.22,
+        "contrastReview": [],
+        "minTextPx": 11,
+        "smallText": [],
+        "overflow": 0
+      },
+      "paste-placeholder": {
+        "samples": 16,
+        "min": 6.57,
+        "contrastReview": [],
+        "minTextPx": 12,
+        "smallText": [],
+        "overflow": 0
+      },
+      "paste-editor": {
+        "samples": 18,
+        "min": 6.57,
+        "contrastReview": [],
+        "minTextPx": 12,
+        "smallText": [],
+        "overflow": 0
+      },
+      "overview": {
+        "samples": 72,
+        "min": 5.64,
+        "contrastReview": [],
+        "minTextPx": 11,
+        "smallText": [],
+        "overflow": 0
+      },
+      "overview-quadrant": {
+        "samples": 66,
+        "min": 5.02,
+        "contrastReview": [],
+        "minTextPx": 7.58,
+        "smallText": [
+          {
+            "text": "核心枢纽 · 谨慎改动",
+            "element": "quad-zone-label",
+            "px": 7.58
+          },
+          {
+            "text": "3",
+            "element": "quad-tick",
+            "px": 7.58
+          },
+          {
+            "text": "0",
+            "element": "quad-tick",
+            "px": 7.58
+          },
+          {
+            "text": "扇出",
+            "element": "quad-tick",
+            "px": 7.58
+          },
+          {
+            "text": "4",
+            "element": "quad-tick",
+            "px": 7.58
+          },
+          {
+            "text": "扇出 0",
+            "element": "quad-tick",
+            "px": 7.58
+          }
+        ],
+        "overflow": 0
+      },
+      "guide": {
+        "samples": 63,
+        "min": 5.02,
+        "contrastReview": [],
+        "minTextPx": 11,
+        "smallText": [],
+        "overflow": 0
+      },
+      "risk": {
+        "samples": 55,
+        "min": 5.59,
+        "contrastReview": [],
+        "minTextPx": 11,
+        "smallText": [],
+        "overflow": 0
+      },
+      "architecture": {
+        "samples": 78,
+        "min": 5.87,
+        "contrastReview": [],
+        "minTextPx": 11,
+        "smallText": [],
+        "overflow": 0
+      },
+      "dsm-matrix": {
+        "samples": 81,
+        "min": 5.8,
+        "contrastReview": [],
+        "minTextPx": 11,
+        "smallText": [],
+        "overflow": 0
+      },
+      "context-capsule": {
+        "samples": 48,
+        "min": 6.14,
+        "contrastReview": [],
+        "minTextPx": 11,
+        "smallText": [],
+        "overflow": 0
+      },
+      "drawer-risks": {
+        "samples": 84,
+        "min": 5.01,
+        "contrastReview": [],
+        "minTextPx": 11,
+        "smallText": [],
+        "overflow": 0
+      },
+      "drawer-blast": {
+        "samples": 58,
+        "min": 6.4,
+        "contrastReview": [],
+        "minTextPx": 11,
+        "smallText": [],
+        "overflow": 0
+      },
+      "drawer-contract": {
+        "samples": 31,
+        "min": 6.4,
+        "contrastReview": [],
+        "minTextPx": 11,
+        "smallText": [],
+        "overflow": 0
+      },
+      "commands": {
+        "samples": 17,
+        "min": 5.92,
+        "contrastReview": [],
+        "minTextPx": 11,
+        "smallText": [],
+        "overflow": 0
+      },
+      "source": {
+        "samples": 85,
+        "min": 5.49,
+        "contrastReview": [],
+        "minTextPx": 11,
+        "smallText": [],
+        "overflow": 0
+      },
+      "repair-agent": {
+        "samples": 52,
+        "min": 5.73,
+        "contrastReview": [],
+        "minTextPx": 11,
+        "smallText": [],
+        "overflow": 0
+      },
+      "repair": {
+        "samples": 41,
+        "min": 5.1,
+        "contrastReview": [],
+        "minTextPx": 11,
+        "smallText": [],
+        "overflow": 0
+      },
+      "timeline": {
+        "samples": 38,
+        "min": 6.22,
+        "contrastReview": [],
+        "minTextPx": 11,
+        "smallText": [],
+        "overflow": 0
+      },
+      "rules": {
+        "samples": 26,
+        "min": 5.87,
+        "contrastReview": [],
+        "minTextPx": 11,
+        "smallText": [],
+        "overflow": 0
+      },
+      "timeline-trend": {
+        "samples": 50,
+        "min": 6.22,
+        "contrastReview": [],
+        "minTextPx": 11,
+        "smallText": [],
+        "overflow": 0
+      },
+      "launch": {
+        "samples": 49,
+        "min": 5.1,
+        "contrastReview": [],
+        "minTextPx": 11,
+        "smallText": [],
+        "overflow": 0
+      },
+      "passport": {
+        "samples": 13,
+        "min": 6.63,
+        "contrastReview": [],
+        "minTextPx": 12,
+        "smallText": [],
+        "overflow": 0
+      },
+      "health": {
+        "samples": 51,
+        "min": 6.57,
+        "contrastReview": [],
+        "minTextPx": 11,
+        "smallText": [],
+        "overflow": 0
+      },
+      "simulation": {
+        "samples": 37,
+        "min": 6.59,
+        "contrastReview": [],
+        "minTextPx": 11,
+        "smallText": [],
+        "overflow": 0
+      },
+      "shortcuts": {
+        "samples": 48,
+        "min": 6.61,
+        "contrastReview": [],
+        "minTextPx": 11,
+        "smallText": [],
+        "overflow": 0
+      },
+      "settings": {
+        "samples": 18,
+        "min": 6.57,
+        "contrastReview": [],
+        "minTextPx": 12,
+        "smallText": [],
+        "overflow": 0
+      },
+      "settings-model": {
+        "samples": 37,
+        "min": 6.57,
+        "contrastReview": [],
+        "minTextPx": 11,
+        "smallText": [],
+        "overflow": 0
+      },
+      "privacy": {
+        "samples": 23,
+        "min": 6.57,
+        "contrastReview": [],
+        "minTextPx": 11,
+        "smallText": [],
+        "overflow": 0
+      }
+    },
+    "errors": []
   },
-  "command": "python scripts/check-workspace-ui.py --production",
-  "method": "Chromium，四档宽度 × 两种主题，所有状态通过界面进入。用实际字号、透明度和隐藏文字后同一位置的背景像素检验可见文本，含 SVG、输入值、占位文字及选中项。禁用控件和短时通知不在此采样范围内。",
-  "contrastThreshold": {
-    "normal": 4.5,
-    "large": 3.0
-  },
-  "totals": {
-    "cases": 8,
-    "statesPerCase": 23,
-    "captures": 184,
-    "textSamples": 13362,
-    "minimumContrast": 4.86,
-    "minimumTextPx": 11,
-    "contrastFailures": 0,
-    "horizontalOverflows": 0,
-    "browserErrors": 0,
-    "textBelow11px": 0
-  },
-  "cases": {
-    "1920-darkroom": {
-      "viewport": [
-        1920,
-        1080
-      ],
-      "states": 23,
-      "textSamples": 2089,
-      "minimumContrast": 4.92,
-      "minimumTextPx": 11
+  "375-darkroom": {
+    "pages": {
+      "landing": {
+        "samples": 21,
+        "min": 6.01,
+        "contrastReview": [],
+        "minTextPx": 11,
+        "smallText": [],
+        "overflow": 0
+      },
+      "paste-placeholder": {
+        "samples": 16,
+        "min": 5.18,
+        "contrastReview": [],
+        "minTextPx": 12,
+        "smallText": [],
+        "overflow": 0
+      },
+      "paste-editor": {
+        "samples": 18,
+        "min": 5.18,
+        "contrastReview": [],
+        "minTextPx": 12,
+        "smallText": [],
+        "overflow": 0
+      },
+      "overview": {
+        "samples": 72,
+        "min": 5.78,
+        "contrastReview": [],
+        "minTextPx": 11,
+        "smallText": [],
+        "overflow": 0
+      },
+      "overview-quadrant": {
+        "samples": 66,
+        "min": 5.57,
+        "contrastReview": [],
+        "minTextPx": 7.58,
+        "smallText": [
+          {
+            "text": "核心枢纽 · 谨慎改动",
+            "element": "quad-zone-label",
+            "px": 7.58
+          },
+          {
+            "text": "3",
+            "element": "quad-tick",
+            "px": 7.58
+          },
+          {
+            "text": "0",
+            "element": "quad-tick",
+            "px": 7.58
+          },
+          {
+            "text": "扇出",
+            "element": "quad-tick",
+            "px": 7.58
+          },
+          {
+            "text": "4",
+            "element": "quad-tick",
+            "px": 7.58
+          },
+          {
+            "text": "扇出 0",
+            "element": "quad-tick",
+            "px": 7.58
+          }
+        ],
+        "overflow": 0
+      },
+      "guide": {
+        "samples": 63,
+        "min": 5.57,
+        "contrastReview": [],
+        "minTextPx": 11,
+        "smallText": [],
+        "overflow": 0
+      },
+      "risk": {
+        "samples": 55,
+        "min": 5.18,
+        "contrastReview": [],
+        "minTextPx": 11,
+        "smallText": [],
+        "overflow": 0
+      },
+      "architecture": {
+        "samples": 78,
+        "min": 5.22,
+        "contrastReview": [],
+        "minTextPx": 11,
+        "smallText": [],
+        "overflow": 0
+      },
+      "dsm-matrix": {
+        "samples": 81,
+        "min": 5.78,
+        "contrastReview": [],
+        "minTextPx": 11,
+        "smallText": [],
+        "overflow": 0
+      },
+      "context-capsule": {
+        "samples": 48,
+        "min": 5.57,
+        "contrastReview": [],
+        "minTextPx": 11,
+        "smallText": [],
+        "overflow": 0
+      },
+      "drawer-risks": {
+        "samples": 84,
+        "min": 4.86,
+        "contrastReview": [],
+        "minTextPx": 11,
+        "smallText": [],
+        "overflow": 0
+      },
+      "drawer-blast": {
+        "samples": 58,
+        "min": 5.52,
+        "contrastReview": [],
+        "minTextPx": 11,
+        "smallText": [],
+        "overflow": 0
+      },
+      "drawer-contract": {
+        "samples": 31,
+        "min": 5.78,
+        "contrastReview": [],
+        "minTextPx": 11,
+        "smallText": [],
+        "overflow": 0
+      },
+      "commands": {
+        "samples": 17,
+        "min": 4.86,
+        "contrastReview": [],
+        "minTextPx": 11,
+        "smallText": [],
+        "overflow": 0
+      },
+      "source": {
+        "samples": 85,
+        "min": 5.17,
+        "contrastReview": [],
+        "minTextPx": 11,
+        "smallText": [],
+        "overflow": 0
+      },
+      "repair-agent": {
+        "samples": 52,
+        "min": 5.22,
+        "contrastReview": [],
+        "minTextPx": 11,
+        "smallText": [],
+        "overflow": 0
+      },
+      "repair": {
+        "samples": 41,
+        "min": 5.78,
+        "contrastReview": [],
+        "minTextPx": 11,
+        "smallText": [],
+        "overflow": 0
+      },
+      "timeline": {
+        "samples": 38,
+        "min": 5.82,
+        "contrastReview": [],
+        "minTextPx": 11,
+        "smallText": [],
+        "overflow": 0
+      },
+      "rules": {
+        "samples": 26,
+        "min": 4.92,
+        "contrastReview": [],
+        "minTextPx": 11,
+        "smallText": [],
+        "overflow": 0
+      },
+      "timeline-trend": {
+        "samples": 50,
+        "min": 5.61,
+        "contrastReview": [],
+        "minTextPx": 11,
+        "smallText": [],
+        "overflow": 0
+      },
+      "launch": {
+        "samples": 49,
+        "min": 5.82,
+        "contrastReview": [],
+        "minTextPx": 11,
+        "smallText": [],
+        "overflow": 0
+      },
+      "passport": {
+        "samples": 13,
+        "min": 5.58,
+        "contrastReview": [],
+        "minTextPx": 12,
+        "smallText": [],
+        "overflow": 0
+      },
+      "health": {
+        "samples": 51,
+        "min": 5.16,
+        "contrastReview": [],
+        "minTextPx": 11,
+        "smallText": [],
+        "overflow": 0
+      },
+      "simulation": {
+        "samples": 37,
+        "min": 5.12,
+        "contrastReview": [],
+        "minTextPx": 11,
+        "smallText": [],
+        "overflow": 0
+      },
+      "shortcuts": {
+        "samples": 48,
+        "min": 5.13,
+        "contrastReview": [],
+        "minTextPx": 11,
+        "smallText": [],
+        "overflow": 0
+      },
+      "settings": {
+        "samples": 18,
+        "min": 5.19,
+        "contrastReview": [],
+        "minTextPx": 12,
+        "smallText": [],
+        "overflow": 0
+      },
+      "settings-model": {
+        "samples": 37,
+        "min": 5.18,
+        "contrastReview": [],
+        "minTextPx": 11,
+        "smallText": [],
+        "overflow": 0
+      },
+      "privacy": {
+        "samples": 23,
+        "min": 5.14,
+        "contrastReview": [],
+        "minTextPx": 11,
+        "smallText": [],
+        "overflow": 0
+      }
     },
-    "1920-gallery": {
-      "viewport": [
-        1920,
-        1080
-      ],
-      "states": 23,
-      "textSamples": 2089,
-      "minimumContrast": 4.96,
-      "minimumTextPx": 11
-    },
-    "1440-darkroom": {
-      "viewport": [
-        1440,
-        900
-      ],
-      "states": 23,
-      "textSamples": 1934,
-      "minimumContrast": 4.92,
-      "minimumTextPx": 11
-    },
-    "1440-gallery": {
-      "viewport": [
-        1440,
-        900
-      ],
-      "states": 23,
-      "textSamples": 1934,
-      "minimumContrast": 4.97,
-      "minimumTextPx": 11
-    },
-    "1280-darkroom": {
-      "viewport": [
-        1280,
-        720
-      ],
-      "states": 23,
-      "textSamples": 1702,
-      "minimumContrast": 4.92,
-      "minimumTextPx": 11
-    },
-    "1280-gallery": {
-      "viewport": [
-        1280,
-        720
-      ],
-      "states": 23,
-      "textSamples": 1702,
-      "minimumContrast": 4.97,
-      "minimumTextPx": 11
-    },
-    "375-darkroom": {
-      "viewport": [
-        375,
-        812
-      ],
-      "states": 23,
-      "textSamples": 956,
-      "minimumContrast": 4.86,
-      "minimumTextPx": 11
-    },
-    "375-gallery": {
-      "viewport": [
-        375,
-        812
-      ],
-      "states": 23,
-      "textSamples": 956,
-      "minimumContrast": 5.04,
-      "minimumTextPx": 11
-    }
-  },
-  "views": {
-    "landing": {
-      "cases": 8,
-      "textSamples": 304,
-      "minimumContrast": 5.57,
-      "minimumTextPx": 11
-    },
-    "paste-placeholder": {
-      "cases": 8,
-      "textSamples": 128,
-      "minimumContrast": 5.17,
-      "minimumTextPx": 12
-    },
-    "paste-editor": {
-      "cases": 8,
-      "textSamples": 144,
-      "minimumContrast": 5.17,
-      "minimumTextPx": 12
-    },
-    "overview": {
-      "cases": 8,
-      "textSamples": 1068,
-      "minimumContrast": 4.96,
-      "minimumTextPx": 11
-    },
-    "guide": {
-      "cases": 8,
-      "textSamples": 1040,
-      "minimumContrast": 4.96,
-      "minimumTextPx": 11
-    },
-    "risk": {
-      "cases": 8,
-      "textSamples": 1020,
-      "minimumContrast": 4.92,
-      "minimumTextPx": 11
-    },
-    "architecture": {
-      "cases": 8,
-      "textSamples": 1154,
-      "minimumContrast": 4.92,
-      "minimumTextPx": 11
-    },
-    "drawer-risks": {
-      "cases": 8,
-      "textSamples": 1134,
-      "minimumContrast": 4.92,
-      "minimumTextPx": 11
-    },
-    "drawer-blast": {
-      "cases": 8,
-      "textSamples": 994,
-      "minimumContrast": 5.18,
-      "minimumTextPx": 11
-    },
-    "drawer-contract": {
-      "cases": 8,
-      "textSamples": 712,
-      "minimumContrast": 5.18,
-      "minimumTextPx": 11
-    },
-    "commands": {
-      "cases": 8,
-      "textSamples": 136,
-      "minimumContrast": 4.86,
-      "minimumTextPx": 11
-    },
-    "source": {
-      "cases": 8,
-      "textSamples": 876,
-      "minimumContrast": 5.13,
-      "minimumTextPx": 11
-    },
-    "repair": {
-      "cases": 8,
-      "textSamples": 542,
-      "minimumContrast": 5.06,
-      "minimumTextPx": 11
-    },
-    "timeline": {
-      "cases": 8,
-      "textSamples": 420,
-      "minimumContrast": 5.55,
-      "minimumTextPx": 11
-    },
-    "rules": {
-      "cases": 8,
-      "textSamples": 628,
-      "minimumContrast": 4.92,
-      "minimumTextPx": 11
-    },
-    "timeline-trend": {
-      "cases": 8,
-      "textSamples": 684,
-      "minimumContrast": 5.05,
-      "minimumTextPx": 11
-    },
-    "launch": {
-      "cases": 8,
-      "textSamples": 584,
-      "minimumContrast": 5.05,
-      "minimumTextPx": 11
-    },
-    "passport": {
-      "cases": 8,
-      "textSamples": 104,
-      "minimumContrast": 5.57,
-      "minimumTextPx": 12
-    },
-    "health": {
-      "cases": 8,
-      "textSamples": 408,
-      "minimumContrast": 5.13,
-      "minimumTextPx": 11
-    },
-    "simulation": {
-      "cases": 8,
-      "textSamples": 356,
-      "minimumContrast": 5.17,
-      "minimumTextPx": 11
-    },
-    "shortcuts": {
-      "cases": 8,
-      "textSamples": 582,
-      "minimumContrast": 5.12,
-      "minimumTextPx": 11
-    },
-    "settings": {
-      "cases": 8,
-      "textSamples": 156,
-      "minimumContrast": 5.18,
-      "minimumTextPx": 12
-    },
-    "privacy": {
-      "cases": 8,
-      "textSamples": 188,
-      "minimumContrast": 5.13,
-      "minimumTextPx": 11
-    }
+    "errors": []
   }
 }

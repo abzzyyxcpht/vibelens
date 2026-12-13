@@ -107,7 +107,7 @@ export function RiskCenter() {
             </span>
           </div>
           <button type="button" className="text-btn" onClick={() => setView('repair')}>
-            去编译契约 →
+            进入修复工作台 →
           </button>
         </div>
       )}

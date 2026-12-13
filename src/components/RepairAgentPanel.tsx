@@ -11,13 +11,14 @@ import { isProviderReady, providerSummaryLabel } from '../core/agent/providers';
 import {
   buildRealToolTrace,
   computeAgentContextBudget,
+  renderAgentSessionMarkdown,
   type AgentExecutionMode,
   type AgentToolStep,
   type SlashCommandSpec,
 } from '../core/agent/workbench';
 import { aggregateBlastRadius } from '../core/graph/blastRadius';
 import { projectFixImpact } from '../core/health/projection';
-import { buildSourceZip, downloadBlob } from '../core/ingest/download';
+import { buildSourceZip, downloadBlob, downloadText } from '../core/ingest/download';
 import { sendAgentChat, type AgentChatMessage } from '../core/providers/agentClient';
 import { safeFileName } from '../lib/export';
 import { useAppStore } from '../state/store';
@@ -69,6 +70,8 @@ export function RepairAgentPanel({ onCompileContract }: { onCompileContract: () 
   const [attachedPaths, setAttachedPaths] = useState<string[]>([]);
   const [turns, setTurns] = useState<ConversationTurn[]>([]);
   const [activePatches, setActivePatches] = useState<ValidatedAgentPatch[]>([]);
+  const [originalReplacements, setOriginalReplacements] = useState<Record<string, string | null>>({});
+  const [editedPatchIds, setEditedPatchIds] = useState<Record<string, boolean>>({});
   const [selectedPatchIds, setSelectedPatchIds] = useState<Record<string, boolean>>({});
   const [lastApplySummary, setLastApplySummary] = useState<AgentPatchApplySummary | null>(null);
   const [sending, setSending] = useState(false);
@@ -156,6 +159,67 @@ export function RepairAgentPanel({ onCompileContract }: { onCompileContract: () 
     setSelectedPatchIds((prev) => ({ ...prev, [patchId]: !prev[patchId] }));
   };
 
+  const updatePatchReplacement = (patchId: string, nextReplacement: string, isReset = false) => {
+    let nextStatus: ValidatedAgentPatch['status'] = 'safe';
+    setActivePatches((prev) =>
+      prev.map((item, idx) => {
+        if (item.id !== patchId) return item;
+        const rechecked = validateAgentPatch(
+          {
+            file: item.file,
+            line: item.line,
+            original: item.original,
+            replacement: nextReplacement,
+            title: item.title,
+            rationale: item.rationale,
+            ruleId: item.ruleId,
+          },
+          { files, allowedTargets: targetSet, frozenPaths: frozenSet },
+          idx,
+        );
+        nextStatus = rechecked.status;
+        return { ...rechecked, id: item.id };
+      }),
+    );
+    setEditedPatchIds((prev) => ({ ...prev, [patchId]: !isReset }));
+    setSelectedPatchIds((prev) => ({ ...prev, [patchId]: nextStatus === 'safe' }));
+  };
+
+  const resetPatchReplacement = (patchId: string) => {
+    const initial = originalReplacements[patchId];
+    if (typeof initial === 'string') {
+      updatePatchReplacement(patchId, initial, true);
+    }
+  };
+
+  const resetSession = () => {
+    setTurns([]);
+    setActivePatches([]);
+    setOriginalReplacements({});
+    setEditedPatchIds({});
+    setSelectedPatchIds({});
+    setLastApplySummary(null);
+  };
+
+  const exportSessionMarkdown = () => {
+    const md = renderAgentSessionMarkdown({
+      projectLabel: source?.label ?? 'vibelens',
+      providerLabel,
+      targetPaths: scopeData.targets.map((item) => item.path),
+      frozenPaths: scopeData.frozen.map((item) => item.path),
+      turns: turns.map((turn) => ({
+        role: turn.role,
+        who: turn.role === 'user' ? '指令' : getRepairAgent(turn.agentId).name,
+        sourceLabel: turn.sourceLabel,
+        text: turn.text,
+        steps: turn.steps,
+      })),
+      patches: activePatches,
+    });
+    downloadText(`${safeFileName(source?.label ?? 'vibelens')}-agent-session.md`, md);
+    notify('已导出智能体修复审计记录（Markdown）', { tone: 'ok', key: 'agent-export-md' });
+  };
+
   const selectAllSafe = (checked: boolean) => {
     setSelectedPatchIds(() => {
       const next: Record<string, boolean> = {};
@@ -180,6 +244,9 @@ export function RepairAgentPanel({ onCompileContract }: { onCompileContract: () 
       onCompileContract();
     } else if (cmd.actionId === 'open-model') {
       openSettings('model');
+    } else if (cmd.actionId === 'clear-session') {
+      resetSession();
+      notify('已清空智能体会话', { tone: 'neutral', key: 'agent-clear' });
     }
   };
 
@@ -315,9 +382,13 @@ export function RepairAgentPanel({ onCompileContract }: { onCompileContract: () 
       if (validatedPatches.length > 0) {
         setActivePatches(validatedPatches);
         const approvedMap: Record<string, boolean> = {};
+        const originalsMap: Record<string, string | null> = {};
         for (const patch of validatedPatches) {
+          originalsMap[patch.id] = patch.replacement;
           if (patch.status === 'safe') approvedMap[patch.id] = true;
         }
+        setOriginalReplacements(originalsMap);
+        setEditedPatchIds({});
         setSelectedPatchIds(approvedMap);
         setLastApplySummary(null);
       }
@@ -437,19 +508,24 @@ export function RepairAgentPanel({ onCompileContract }: { onCompileContract: () 
             ))}
           </div>
           {turns.length > 0 && (
-            <button
-              type="button"
-              className="text-btn"
-              disabled={sending}
-              onClick={() => {
-                setTurns([]);
-                setActivePatches([]);
-                setSelectedPatchIds({});
-                setLastApplySummary(null);
-              }}
-            >
-              新建会话
-            </button>
+            <div className="agent-hud-actions">
+              <button
+                type="button"
+                className="text-btn"
+                disabled={sending}
+                onClick={exportSessionMarkdown}
+              >
+                导出记录
+              </button>
+              <button
+                type="button"
+                className="text-btn"
+                disabled={sending}
+                onClick={resetSession}
+              >
+                新建会话
+              </button>
+            </div>
           )}
         </div>
 
@@ -594,6 +670,9 @@ export function RepairAgentPanel({ onCompileContract }: { onCompileContract: () 
         patches={activePatches}
         selectedPatchIds={selectedPatchIds}
         onTogglePatch={togglePatch}
+        onEditPatch={(patchId, value) => updatePatchReplacement(patchId, value)}
+        onResetPatch={resetPatchReplacement}
+        editedPatchIds={editedPatchIds}
         onSelectAllSafe={selectAllSafe}
         onApplySelected={() => void applySelected()}
         onGenerateQuickFix={() => void sendMessage(persona.quickPrompts[0])}

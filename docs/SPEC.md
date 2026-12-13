@@ -958,14 +958,15 @@ npm run build
 ### 19.9 内置修复智能体、可视化护栏修复与多模型供应商配置
 
 - **通用模型供应商配置（`src/core/agent/providers.ts` + `src/core/providers/agentClient.ts`）**：
-  - 设置页新增「模型供应商」分类，内置 11 组主流预设（DeepSeek、豆包 / 火山方舟、通义千问 DashScope、硅基流动 SiliconFlow、智谱 GLM、Kimi / Moonshot、OpenAI、Anthropic Claude、OpenRouter、Ollama 私有部署、自定义兼容接口），支持 OpenAI 兼容协议与原生 Anthropic `/v1/messages` 双协议，并兼容推理模型的 `reasoning_content`。
-  - 端点路径智能规范化（自动兼容根地址、`/v1` 或完整 `/chat/completions` 路径，不重复拼接）；连接策略支持 `auto`（优先同源 `/api/agent-chat` 中继解决浏览器 CORS，静态部署自动降级直连）、`proxy`（强制同源中继）与 `direct`（浏览器直连），并提供实时连通性测试与延迟读数。
+  - 设置页新增「模型供应商」分类，内置 12 组主流预设（DeepSeek、豆包 / 火山方舟、通义千问 DashScope、硅基流动 SiliconFlow、智谱 GLM、Kimi / Moonshot、Google Gemini、OpenAI、Anthropic Claude、OpenRouter、Ollama 私有部署、自定义兼容接口），支持 OpenAI 兼容协议与原生 Anthropic `/v1/messages` 双协议，并兼容推理模型的 `reasoning_content`。
+  - 端点路径智能规范化（自动兼容根地址、`/v1`、`/v1beta/openai` 或完整 `/chat/completions` 路径，不重复拼接）；连接策略支持 `auto`（优先同源 `/api/agent-chat` 中继解决浏览器 CORS，静态部署自动降级直连）、`proxy`（强制同源中继）与 `direct`（浏览器直连），并提供实时连通性测试与延迟读数。
   - API 密钥默认仅驻留当前会话内存（`sessionStorage`），用户显式开启「记住密钥」时才持久化；任何密钥绝不进入代码仓库或构建产物。
 - **内置多角色修复智能体与可视化修复闭环（`src/core/agent/personas.ts` + `src/core/agent/patchEngine.ts`）**：
-  - 修复工作台内置四类角色智能体：「安全手术官」、「架构解耦师」、「科研与全栈护航」、「契约核验官」，未配置外部模型时自动以真实 AST 引擎、确定性补丁、拆环推演与冲击波数据驱动对话，零断层。
-  - **护栏越界防火墙**：所有来自外部大模型或确定性引擎的补丁在应用前均经纯函数三重校验——① 手术靶点 / 冻结白名单越界拦截；② ±6 行容错精确行匹配；③ 补丁内容二次安全快检（阻止 AI 补丁反向引入 `eval`、`innerHTML`、`verify=False` 等新风险）。
+  - 修复工作台内置四类角色智能体：「安全手术官」、「架构解耦师」、「全栈护航师」、「契约核验官」，未配置外部模型时自动以真实 AST 引擎、确定性补丁、拆环推演与冲击波数据驱动对话，零断层。
+  - **护栏越界防火墙**：所有来自外部大模型、确定性引擎或用户微调的补丁在应用前均经纯函数三重校验——① 手术靶点 / 冻结白名单越界拦截；② ±6 行容错精确行匹配；③ 补丁内容二次安全快检（阻止补丁反向引入 `eval`、`innerHTML`、`verify=False` 等新风险）。
   - **可视化修复应用与实时复扫**：每条建议以红绿行级 Diff 卡片与守界徽章呈现，支持逐项勾选应用至工作区内存沙盒并触发完整 Worker AST + 48 规则 + FNV-1a 冻结哈希复扫，支持无损回滚与导出修补后源码 ZIP。
-  - **旗舰级双栏智能体工作台（`src/core/agent/workbench.ts`）**：修复工作台默认采用对标顶级编码 Agent 的双栏 IDE 布局——左栏为「对话与真实工具调用轨迹（`inspect_ast_graph` / `trace_blast_radius` / `synthesize_patch` / `guardrail_firewall` / `verify_rescan`）+ 底部悬浮指令台（支持 `/` 斜杠命令自动补全、`@文件` 上下文挂载、三态执行模式 `审慎规划 / 审阅应用 / 沙盒自修` 与 `AbortController` 实时中断）」；右栏为「深石墨可视化 Diff 与护栏审查工作台」，支持 **统一视图 / 双栏分屏（Side-by-Side）** 切换、单补丁批准/拒绝、实时就绪分跃迁监控与一键导出标准多文件 `.patch`。
+  - **旗舰级双栏智能体工作台（`src/core/agent/workbench.ts`）**：修复工作台默认采用对标顶级编码 Agent 的双栏 IDE 布局——左栏为「对话与真实工具调用轨迹（`inspect_ast_graph` / `trace_blast_radius` / `invoke_model` / `guardrail_firewall` / `verify_rescan`）+ 底部悬浮指令台（支持 `/` 斜杠命令自动补全、输入 `@` 行内文件联想挂载、三态执行模式 `审慎规划 / 审阅应用 / 沙盒自修`、`AbortController` 实时中断与会话 Markdown 审计报告导出）」；右栏为「深石墨可视化 Diff 与护栏审查工作台」，支持 **统一视图 / 双栏分屏（Side-by-Side）** 切换、**字符级行内差异高亮（`computeInlineDiffSegments`）**、**单补丁实时微调与护栏即时复检**、单补丁批准/复制、实时就绪分跃迁监控与导出标准多文件 `.patch`。
+  - 确定性补丁覆盖补充 Vue SFC `v-html` → `v-text` 受控文本替换；项目总览「首要关注」与风险详情页均提供直达「智能体修复」闭环入口。
 
 
 

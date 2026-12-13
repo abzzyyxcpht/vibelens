@@ -79,6 +79,7 @@ export function OverviewView() {
   const openSimulation = useAppStore((state) => state.openSimulation);
   const openSource = useAppStore((state) => state.openSource);
   const focusFinding = useAppStore((state) => state.focusFinding);
+  const setChecked = useAppStore((state) => state.setChecked);
   const setWatching = useAppStore((state) => state.setWatching);
   const refreshDesktopProject = useAppStore((state) => state.refreshDesktopProject);
 
@@ -258,6 +259,16 @@ export function OverviewView() {
             <p>影响 {lead.blast.metrics.affectedFiles} 个文件{lead.entryReachable ? '，可追溯至应用入口' : ''}。修复契约将限定 {lead.blast.surgicalTargets.length} 个修改靶点。</p>
             <div className="brief-buttons">
               <button className="btn primary" type="button" onClick={() => openFinding(lead.finding.id, 'risks')}>查看证据 <Icon name="arrowRight" size={14}/></button>
+              <button
+                className="btn"
+                type="button"
+                onClick={() => {
+                  setChecked([lead.finding.id], true);
+                  setView('repair');
+                }}
+              >
+                <Icon name="zap" size={14}/> 智能体修复
+              </button>
               <button className="btn" type="button" onClick={() => openFinding(lead.finding.id, 'architecture')}><Icon name="architecture" size={14}/> 定位架构</button>
             </div>
             <details className="brief-reasons"><summary>为什么优先处理</summary>
