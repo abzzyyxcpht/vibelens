@@ -1,7 +1,10 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import type { KeyboardEvent, ReactNode } from 'react';
+import { renderMermaidGraph } from '../core/graph/mermaid';
 import { buildOnboardingBrief, renderOnboardingMarkdown } from '../core/health/onboarding';
+import { renderSarifJson } from '../core/health/sarif';
 import { downloadText } from '../core/ingest/download';
+import { copyWithFeedback } from '../lib/clipboard';
 import { fuzzyMatch, splitByRanges } from '../core/palette/match';
 import { searchCommands, type SearchableCommand } from '../core/palette/search';
 import { ruleRegistry } from '../core/registry';
@@ -132,6 +135,37 @@ export function CommandPalette({ onClose }: { onClose(): void }) {
           notify('已导出架构导读 ARCHITECTURE.md', { key: 'onboarding-md', tone: 'ok' });
         },
         'architecture onboarding doc markdown',
+      );
+      add(
+        'export-sarif',
+        '操作',
+        '导出 SARIF 2.1.0 安全报告',
+        '兼容 GitHub Code Scanning 与 VS Code SARIF 查看器',
+        'shield',
+        () => {
+          const current = useAppStore.getState();
+          const label = current.source?.label ?? 'vibelens';
+          const json = renderSarifJson({ label, findings: current.findings });
+          downloadText(`${safeFileName(label)}.sarif.json`, json);
+          notify('已导出 SARIF 2.1.0 安全审计报告', { key: 'cmd-sarif', tone: 'ok' });
+        },
+        'sarif security github code scanning json audit',
+      );
+      add(
+        'copy-mermaid',
+        '操作',
+        '复制 Mermaid 架构图',
+        '基于真实 AST 导出四层子图与循环边流程图源码',
+        'architecture',
+        () => {
+          const current = useAppStore.getState();
+          const result = renderMermaidGraph(current.graph, current.findings);
+          void copyWithFeedback(
+            result.code,
+            `已复制 Mermaid 架构图（${result.nodeCount} 节点 · ${result.edgeCount} 边）`,
+          );
+        },
+        'mermaid flowchart diagram graph markdown export',
       );
       add(
         'rescan',

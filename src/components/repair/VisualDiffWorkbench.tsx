@@ -47,6 +47,7 @@ export interface VisualDiffWorkbenchProps {
   onSelectAllSafe: (checked: boolean) => void;
   onApplySelected: () => void;
   onGenerateQuickFix: () => void;
+  onRunGuardProbe?: () => void;
   onOpenSource: (path: string, line?: number) => void;
   onDownloadZip: () => void;
   onRevertSandbox: () => void;
@@ -75,6 +76,7 @@ export function VisualDiffWorkbench({
   onSelectAllSafe,
   onApplySelected,
   onGenerateQuickFix,
+  onRunGuardProbe,
   onOpenSource,
   onDownloadZip,
   onRevertSandbox,
@@ -186,6 +188,17 @@ export function VisualDiffWorkbench({
               )}
             </div>
             <div className="vdiff-toolbar-right">
+              {onRunGuardProbe && (
+                <button
+                  type="button"
+                  className="btn tiny"
+                  disabled={sending}
+                  title="构造越界冻结文件与高危回注探针，现场验证护栏防火墙拦截（零源码改动）"
+                  onClick={onRunGuardProbe}
+                >
+                  护栏压测
+                </button>
+              )}
               {safePatches.length > 0 && (
                 <button type="button" className="btn tiny" onClick={exportCombinedPatch}>
                   <Icon name="download" size={13} />
@@ -276,15 +289,27 @@ export function VisualDiffWorkbench({
                   <span>② 补丁二次安全规则复核</span>
                   <span>③ 逐项批准与实时 AST 复扫</span>
                 </div>
-                <button
-                  type="button"
-                  className="btn primary"
-                  disabled={sending}
-                  onClick={onGenerateQuickFix}
-                >
-                  <Icon name="zap" size={14} />
-                  立即运行 /fix
-                </button>
+                <div className="vdiff-empty-actions">
+                  <button
+                    type="button"
+                    className="btn primary"
+                    disabled={sending}
+                    onClick={onGenerateQuickFix}
+                  >
+                    <Icon name="zap" size={14} />
+                    立即运行 /fix
+                  </button>
+                  {onRunGuardProbe && (
+                    <button
+                      type="button"
+                      className="btn"
+                      disabled={sending}
+                      onClick={onRunGuardProbe}
+                    >
+                      护栏压测
+                    </button>
+                  )}
+                </div>
               </div>
             ) : (
               <div className="vdiff-list">

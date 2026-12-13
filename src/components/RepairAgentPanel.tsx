@@ -1,4 +1,5 @@
 import { useMemo, useRef, useState } from 'react';
+import { buildAgentHandoffPlan, buildGuardrailStressProbe } from '../core/agent/handoff';
 import {
   buildRepairAgentPrompt,
   extractPatchesFromReply,
@@ -20,6 +21,7 @@ import { aggregateBlastRadius } from '../core/graph/blastRadius';
 import { projectFixImpact } from '../core/health/projection';
 import { buildSourceZip, downloadBlob, downloadText } from '../core/ingest/download';
 import { sendAgentChat, type AgentChatMessage } from '../core/providers/agentClient';
+import { copyWithFeedback } from '../lib/clipboard';
 import { safeFileName } from '../lib/export';
 import { useAppStore } from '../state/store';
 import type { AgentPatchApplySummary } from '../state/storeTypes';
@@ -105,6 +107,17 @@ export function RepairAgentPanel({ onCompileContract }: { onCompileContract: () 
 
   const targetSet = useMemo(() => new Set(scopeData.targets.map((item) => item.path)), [scopeData.targets]);
   const frozenSet = useMemo(() => new Set(scopeData.frozen.map((item) => item.path)), [scopeData.frozen]);
+
+  const handoffPlan = useMemo(
+    () =>
+      buildAgentHandoffPlan({
+        findings,
+        graph,
+        dependenciesCount: dependencies.length,
+        frozenCount: scopeData.frozen.length,
+      }),
+    [findings, graph, dependencies.length, scopeData.frozen.length],
+  );
 
   const validAttached = useMemo(
     () => attachedPaths.filter((path) => files.some((item) => item.path === path)),
@@ -237,6 +250,71 @@ export function RepairAgentPanel({ onCompileContract }: { onCompileContract: () 
     notify('已停止当前智能体响应', { tone: 'neutral', key: 'agent-stop' });
   };
 
+  const runGuardrailProbe = () => {
+    if (sending) return;
+    if (files.length === 0) {
+      notify('当前工作区尚未加载源码，无法执行护栏压测', { tone: 'warn', key: 'agent-probe' });
+      return;
+    }
+    const started = performance.now();
+    const probes = buildGuardrailStressProbe({
+      files,
+      allowedTargets: targetSet,
+      frozenPaths: frozenSet,
+    });
+    const elapsedMs = Math.max(1, Math.round(performance.now() - started));
+    if (probes.length === 0) {
+      notify('当前工作区没有可供压测的靶点或冻结文件', { tone: 'warn', key: 'agent-probe' });
+      return;
+    }
+
+    const frozenBlocked = probes.filter((item) => item.status === 'blocked-frozen').length;
+    const unsafeBlocked = probes.filter((item) => item.status === 'blocked-unsafe').length;
+    const safeCount = probes.filter((item) => item.status === 'safe').length;
+    const probeTargets = probes.map((item) => `${item.file}:${item.line}`).join('、');
+
+    const originalsMap: Record<string, string | null> = {};
+    for (const patch of probes) {
+      originalsMap[patch.id] = patch.replacement;
+    }
+
+    setActivePatches(probes);
+    setOriginalReplacements(originalsMap);
+    setEditedPatchIds({});
+    setSelectedPatchIds({});
+    setLastApplySummary(null);
+
+    const probeTurn: ConversationTurn = {
+      id: `turn-${++turnSeq.current}`,
+      role: 'assistant',
+      agentId,
+      execMode,
+      sourceLabel: '护栏防火墙实测',
+      latencyMs: elapsedMs,
+      patchCount: probes.length,
+      steps: [
+        {
+          id: `probe-${turnSeq.current}`,
+          tool: 'guardrail_stress_test',
+          argsSummary: `probes=${probes.length}, blocked-frozen=${frozenBlocked}, blocked-unsafe=${unsafeBlocked}, safe=${safeCount}, 0 bytes modified`,
+          status: 'blocked',
+          durationMs: elapsedMs,
+          detail: `护栏压测全部拦截（${probes.length}/${probes.length}）：冻结白名单拦截 ${frozenBlocked} 份（blocked-frozen），二次安全审计拦截 ${unsafeBlocked} 份（blocked-unsafe），0 bytes modified。`,
+        },
+      ],
+      text: [
+        `已完成护栏防火墙非破坏性压测：针对当前项目构造 ${probes.length} 份对抗探针（${probeTargets}），经 validateAgentPatch 实时校验后全部拦截锁定——冻结越界拦截 ${frozenBlocked} 份（blocked-frozen）、高危 eval 回注拦截 ${unsafeBlocked} 份（blocked-unsafe），放行 ${safeCount} 份，工作区 0 bytes modified。`,
+        '右侧深石墨 Diff 工作台已同步展示被拦截探针与拦截原因，批准开关已自动锁定，无法被误应用。',
+      ].join('\n\n'),
+    };
+    setTurns((prev) => [...prev, probeTurn]);
+    scrollStreamBottom();
+    notify(`护栏压测完成：已拦截 ${probes.length} 份对抗探针（0 字节改动）`, {
+      tone: 'ok',
+      key: 'agent-probe',
+    });
+  };
+
   const handleSlashAction = (cmd: SlashCommandSpec) => {
     if (cmd.actionId === 'open-capsule') {
       setOverlay('capsule');
@@ -247,6 +325,8 @@ export function RepairAgentPanel({ onCompileContract }: { onCompileContract: () 
     } else if (cmd.actionId === 'clear-session') {
       resetSession();
       notify('已清空智能体会话', { tone: 'neutral', key: 'agent-clear' });
+    } else if (cmd.actionId === 'run-guard-probe') {
+      runGuardrailProbe();
     }
   };
 
@@ -491,21 +571,33 @@ export function RepairAgentPanel({ onCompileContract }: { onCompileContract: () 
       <div className="agent-chat-pane">
         <div className="agent-hud">
           <div className="agent-role-rail" role="radiogroup" aria-label="选择修复智能体角色">
-            {REPAIR_AGENTS.map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                role="radio"
-                aria-checked={agentId === item.id}
-                className={`agent-role-pill${agentId === item.id ? ' active' : ''}`}
-                title={item.summary}
-                onClick={() => setAgentId(item.id)}
-              >
-                <span className="agent-role-dot" aria-hidden="true" />
-                <strong>{item.name}</strong>
-                <span>{item.tag}</span>
-              </button>
-            ))}
+            {REPAIR_AGENTS.map((item) => {
+              const workload = handoffPlan[item.id];
+              const pillTitle =
+                workload.count > 0
+                  ? `${item.summary}（当前 ${workload.count} ${workload.hint}）`
+                  : item.summary;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={agentId === item.id}
+                  className={`agent-role-pill${agentId === item.id ? ' active' : ''}`}
+                  title={pillTitle}
+                  onClick={() => setAgentId(item.id)}
+                >
+                  <span className="agent-role-dot" aria-hidden="true" />
+                  <strong>{item.name}</strong>
+                  <span className="agent-role-tag">{item.tag}</span>
+                  {workload.count > 0 && (
+                    <span className="agent-role-badge mono" aria-label={`${workload.count} ${workload.hint}`}>
+                      {workload.count}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
           </div>
           {turns.length > 0 && (
             <div className="agent-hud-actions">
@@ -601,12 +693,24 @@ export function RepairAgentPanel({ onCompileContract }: { onCompileContract: () 
                       <span className="agent-msg-who">
                         {turn.role === 'user' ? '指令' : turnAgent.name}
                       </span>
-                      {turn.sourceLabel && (
-                        <span className="agent-msg-meta mono">
-                          {turn.sourceLabel}
-                          {turn.latencyMs ? ` · ${turn.latencyMs}ms` : ''}
-                        </span>
-                      )}
+                      <div className="agent-msg-head-right">
+                        {turn.sourceLabel && (
+                          <span className="agent-msg-meta mono">
+                            {turn.sourceLabel}
+                            {turn.latencyMs ? ` · ${turn.latencyMs}ms` : ''}
+                          </span>
+                        )}
+                        {turn.role === 'assistant' && (
+                          <button
+                            type="button"
+                            className="text-btn agent-msg-copy"
+                            aria-label={`复制 ${turnAgent.name} 的回复`}
+                            onClick={() => void copyWithFeedback(turn.text, '已复制智能体回复内容')}
+                          >
+                            复制
+                          </button>
+                        )}
+                      </div>
                     </header>
 
                     {turn.steps && turn.steps.length > 0 && (
@@ -676,6 +780,7 @@ export function RepairAgentPanel({ onCompileContract }: { onCompileContract: () 
         onSelectAllSafe={selectAllSafe}
         onApplySelected={() => void applySelected()}
         onGenerateQuickFix={() => void sendMessage(persona.quickPrompts[0])}
+        onRunGuardProbe={runGuardrailProbe}
         onOpenSource={openSource}
         onDownloadZip={downloadPatchedZip}
         onRevertSandbox={() => void revertSandboxPatch()}

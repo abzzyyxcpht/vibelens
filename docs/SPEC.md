@@ -968,5 +968,12 @@ npm run build
   - **旗舰级双栏智能体工作台（`src/core/agent/workbench.ts`）**：修复工作台默认采用对标顶级编码 Agent 的双栏 IDE 布局——左栏为「对话与真实工具调用轨迹（`inspect_ast_graph` / `trace_blast_radius` / `invoke_model` / `guardrail_firewall` / `verify_rescan`）+ 底部悬浮指令台（支持 `/` 斜杠命令自动补全、输入 `@` 行内文件联想挂载、三态执行模式 `审慎规划 / 审阅应用 / 沙盒自修`、`AbortController` 实时中断与会话 Markdown 审计报告导出）」；右栏为「深石墨可视化 Diff 与护栏审查工作台」，支持 **统一视图 / 双栏分屏（Side-by-Side）** 切换、**字符级行内差异高亮（`computeInlineDiffSegments`）**、**单补丁实时微调与护栏即时复检**、单补丁批准/复制、实时就绪分跃迁监控与导出标准多文件 `.patch`。
   - 确定性补丁覆盖补充 Vue SFC `v-html` → `v-text` 受控文本替换；项目总览「首要关注」与风险详情页均提供直达「智能体修复」闭环入口。
 
+### 19.10 多维工程生态与可交互护栏证明（并行创新升级）
+
+- **SARIF 2.1.0 标准安全导出（`src/core/health/sarif.ts`）**：纯函数 `buildSarifReport` 将确定性审计结果编译为兼容 OASIS SARIF 2.1.0 与 GitHub Code Scanning / VS Code SARIF Viewer 的标准 JSON（含规则目录、CWE 标签、`error/warning/note` 级别映射与稳定指纹，绝不泄露 `scope.literal` 明文密钥），在健康护照浮层提供一键导出。
+- **确定性 Mermaid 架构图导出与 DSM 违规边筛选（`src/core/graph/mermaid.ts` + `DependencyMatrixView.tsx`）**：纯函数 `renderMermaidGraph` 按四层 `subgraph` 编译真实 AST 依赖图为可粘贴至 Markdown / 飞书 / GitHub 的 `flowchart LR` 源码（含阻断/警示样式与循环边标注，大仓自动裁剪至核心子图 ≤48 节点）；依赖结构矩阵（DSM）支持按「全部边 / 仅逆向与循环 / 仅循环」即时过滤，并提供「复制 Mermaid」入口。
+- **多智能体协同分工读数与护栏防火墙实时压测（`src/core/agent/handoff.ts`）**：纯函数 `buildAgentHandoffPlan` 基于真实 AST、循环分量与规则结果计算四类角色智能体的待处理任务计数（显示在角色 HUD 药丸上）；`buildGuardrailStressProbe` 面向当前项目的真实冻结白名单文件构造只读拦截演练补丁（不修改任何源码），在右侧 Diff 工作台与 `/probe` 斜杠命令中实时验证护栏拦截（`blocked-frozen` / `blocked-unsafe`）并记录工具轨迹。
+- **多目标编码智能体上下文手术包与 Token 拆解（`src/core/compiler/contextCapsule.ts`）**：扩展 `targetFormat` 支持 `trae`（TRAE Builder/SOLO）、`claude`（Claude Code XML 结构标签）与 `codex`（OpenAI Codex / Kimi Code 最小补丁协议），并输出 `tokenBreakdown`（目标源码 / 上游契约 / 下游骨架 / 护栏指令分项占比），在手术包浮层以四段光学刻度条直观呈现。
+
 
 

@@ -38,7 +38,7 @@ export interface SlashCommandSpec {
   description: string;
   prompt: string;
   kind: 'prompt' | 'action';
-  actionId?: 'compile-contract' | 'open-capsule' | 'open-model' | 'clear-session';
+  actionId?: 'compile-contract' | 'open-capsule' | 'open-model' | 'clear-session' | 'run-guard-probe';
 }
 
 export const AGENT_SLASH_COMMANDS: SlashCommandSpec[] = [
@@ -76,6 +76,14 @@ export const AGENT_SLASH_COMMANDS: SlashCommandSpec[] = [
     description: '输出面向当前风险与冻结基线的可执行验收与自检步骤',
     prompt: '对照当前修复边界输出逐项验收清单与复扫核验条件。',
     kind: 'prompt',
+  },
+  {
+    command: '/probe',
+    label: '护栏防火墙压测',
+    description: '模拟越界冻结文件与危险代码回注，现场验证防火墙拦截（零源码改动）',
+    prompt: '',
+    kind: 'action',
+    actionId: 'run-guard-probe',
   },
   {
     command: '/capsule',

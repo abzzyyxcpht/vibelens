@@ -40,7 +40,7 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--sp-2);
-  padding: var(--sp-2) var(--sp-4);
+  padding: var(--sp-2) var(--sp-3);
   border-bottom: 1px solid var(--line);
   background: var(--panel);
 }
@@ -49,20 +49,21 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 5px;
+  gap: 4px;
 }
 
 .agent-role-pill {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: 4px;
   height: 28px;
-  padding: 0 8px;
+  padding: 0 7px;
   border: 1px solid var(--line);
   border-radius: var(--r-2);
   background: var(--panel-raised);
   color: var(--ink-2);
   font-size: var(--fs-11);
+  white-space: nowrap;
   cursor: pointer;
 }
 .agent-role-pill:hover {
@@ -78,14 +79,32 @@
 .agent-role-pill strong {
   font-weight: var(--w-semibold);
 }
-.agent-role-pill span:last-child {
+.agent-role-tag {
   font-size: var(--fs-10);
   color: var(--ink-3);
   background: var(--panel-raised);
 }
-.agent-role-pill.active span:last-child {
+.agent-role-pill.active .agent-role-tag {
   color: var(--indigo);
   background: var(--indigo-soft);
+}
+.agent-role-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 3px;
+  background: var(--panel-sunk);
+  color: var(--ink-2);
+  font-size: var(--fs-10);
+  font-weight: var(--w-semibold);
+  line-height: 1;
+}
+.agent-role-pill.active .agent-role-badge {
+  background: var(--indigo);
+  color: var(--on-accent);
 }
 .agent-role-dot {
   width: 6px;
@@ -98,8 +117,10 @@
 }
 .agent-hud-actions {
   display: inline-flex;
+  flex: none;
   align-items: center;
-  gap: var(--sp-3);
+  gap: var(--sp-2);
+  white-space: nowrap;
 }
 
 .agent-chat-scroll {
@@ -228,6 +249,11 @@
   justify-content: space-between;
   gap: var(--sp-2);
 }
+.agent-msg-head-right {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+}
 .agent-msg-who {
   font-size: var(--fs-11);
   font-weight: var(--w-semibold);
@@ -236,6 +262,17 @@
   font-size: var(--fs-10);
   color: var(--ink-3);
   background: var(--panel);
+}
+.agent-msg-copy {
+  height: 20px;
+  padding: 0 5px;
+  font-size: var(--fs-10);
+  background: var(--panel);
+  color: var(--indigo);
+}
+.agent-msg-copy:hover {
+  background: var(--indigo-soft);
+  color: var(--indigo);
 }
 .agent-msg-body p {
   margin: 0;
@@ -894,6 +931,12 @@
   color: var(--ink-2);
   font-size: var(--fs-10);
 }
+.vdiff-empty-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2);
+}
 
 .vdiff-list {
   display: flex;
@@ -1213,8 +1256,8 @@
   font-size: var(--fs-12);
 }
 
-@media (max-width: 1580px) {
-  .agent-role-pill span:last-child {
+@media (max-width: 1760px) {
+  .agent-role-tag {
     display: none;
   }
 }

@@ -4,6 +4,9 @@
 
 # 码镜 VibeLens
 
+> 在线体验（GitHub Pages 免费托管，零 Key 端侧运行）：https://abzzyyxcpht.github.io/vibelens/  
+> 开源仓库：https://github.com/abzzyyxcpht/vibelens
+
 端侧代码架构透视、缺陷锚定与 TRAE 修复契约编译工作台。面向 Vibe Coder：接入源码后，用真实 AST 图谱回答三个问题——问题在哪、改动会波及谁、如何让 TRAE 安全地改。
 
 Layer 0（架构透视、规则审计、冲击波、契约编译、健康护照、蓝图导出）零 Key、零付费、断网可用；语义深诊为可选增强，Key 只存在于服务端。
@@ -41,7 +44,7 @@ npm run preview
 
 从首页选择「粘贴代码片段」，可以用自己的代码快速检查。路径无效、大小超限、片段存在解析错误或 Worker 失败时保留草稿。多文件项目会保留已解析的依赖图，总览和健康护照注明失败、部分恢复与仅文本检查的范围。对已编译的片段契约，修复工作台提供专门的片段复检入口，沿用原来的修改边界。在风险详情可下载保留原文件换行的补丁。在时间机器可用键盘选择历史快照，健康护照导出会标明供应链证据状态。
 
-本轮 31 组 / 179 条单元测试通过，四个样本全部通过审计，自身代码以 48 条规则自检 100 / 100（0 阻断、0 警示）。运行时像素级对比度复核覆盖桌面 `1440px` 与移动端 `375px`、Gallery / Darkroom 两套主题共 112 个界面状态（含双栏编码智能体 IDE、词法级行内差异高亮、12 家模型供应商设置、依赖矩阵、耦合象限与 TRAE 上下文包），全部 0 报错、0 溢出、0 对比度违例。[0.2.1 实机截图](docs/screenshots/flagship-delivery/product-0.2.1.jpg) · [可读性与布局验收记录](docs/screenshots/flagship-delivery/runtime-0.2.1.json)
+本轮 35 组 / 195 条单元测试通过，四个样本全部通过审计，自身代码以 48 条规则自检 100 / 100（0 阻断、0 警示）。运行时像素级对比度复核覆盖桌面 `1440px` 与移动端 `375px`、Gallery / Darkroom 两套主题共 112 个界面状态（含双栏编码智能体 IDE、护栏压测、多格式上下文手术包、SARIF 2.1.0、12 家模型供应商、依赖矩阵与耦合象限），全部 0 报错、0 溢出、0 对比度违例。[0.2.1 实机截图](docs/screenshots/flagship-delivery/product-0.2.1.jpg) · [可读性与布局验收记录](docs/screenshots/flagship-delivery/runtime-0.2.1.json)
 
 ## Windows 桌面版
 
@@ -60,10 +63,10 @@ npm run preview
 ## 功能边界
 
 - 接入：文件夹、ZIP、公开 GitHub 仓库、四个内置真实样本（含 Python AI + Go 网关科研后端样本）；上限 400 文件 / 单文件 320 KB / 总量 12 MB / ZIP 24 MB。支持 `?repo=owner/name`、`#repo=owner/name` 预填 GitHub 接入表单（点击「读取」后才发起请求），项目胶囊菜单可复制分享链接。
-- 分析：Worker 侧 AST；四层架构 `ui / logic / data / external`；拓扑图谱与**依赖结构矩阵（DSM）**双视图（计算整仓分层纯净度、逆向跨层边、循环依赖块与耦合密度，点击矩阵单元直达导入行或推演断开）；Tarjan SCC 与最小影响拆环建议；反向 8 层 / 正向 3 层冲击波；手术靶点与冻结白名单。
+- 分析：Worker 侧 AST；四层架构 `ui / logic / data / external`；拓扑图谱与**依赖结构矩阵（DSM）**双视图（计算整仓分层纯净度、逆向跨层边、循环依赖块与耦合密度，支持「全部边 / 逆向与循环 / 仅循环」即时筛选，点击矩阵单元直达导入行、推演断开或一键**复制确定性 Mermaid 架构图**）；Tarjan SCC 与最小影响拆环建议；反向 8 层 / 正向 3 层冲击波；手术靶点与冻结白名单。
 - 耦合与构成：总览顶部展示等比例技术栈代码构成条；风险分布支持在「分层方块」与「耦合象限（扇入 × 扇出 × 代码行 × 风险）」之间切换；风险中心勾选风险时即时展示「修复收益预演条」（显式标注预演，不写入历史快照）。
-- 双栏编码智能体 IDE 与多供应商兼容：修复工作台采用对标 Claude Code / Codex / Kimi Code 的双栏 IDE 架构——左栏内置四类角色智能体（安全手术官 / 架构解耦师 / 全栈护航师 / 契约核验官）、真实折叠工具调用轨迹（`inspect_ast_graph` / `trace_blast_radius` / `invoke_model` / `guardrail_firewall` / `verify_rescan`）、会话 Markdown 审计记录导出与底部悬浮指令台（`/` 斜杠命令补全、输入框 `@` 行内文件联想挂载与 Token 压缩估算、`Plan / Review / Auto` 三态执行模式及实时中断）；右栏提供深石墨**双栏对照（Split）/ 统一视图（Unified）**代码 Diff 工作台、**词法级行内差异高亮**、**单补丁实时微调与护栏防火墙即时复检**（自动拦截触碰冻结文件与引入 `eval`/`innerHTML`/`v-html`/`verify=False` 等新风险的补丁）、单卡批准与复制、标准 `.patch` 导出及一键沙盒应用与实时 AST 复扫。总览「首要关注」与风险详情页均支持直达智能体修复。设置页「模型供应商」内置 12 家主流预设（DeepSeek、豆包 / 火山方舟、通义千问 DashScope、硅基流动、智谱 GLM、Kimi、Google Gemini、OpenAI、Anthropic Claude、OpenRouter、Ollama 与自定义兼容接口），兼容 OpenAI / Anthropic 双协议、同源中继 `/api/agent-chat` 与直连模式，未配置模型时自动无缝运行内置确定性修复引擎。
-- TRAE 上下文手术包：对任意文件（含零缺陷模块）按真实 AST 切片生成最小上下文 Markdown（目标源码、上游精确调用行、下游导出骨架与只读冻结护栏），确定性估算全仓与手术包 Token 及压缩比例，可直接复制给 TRAE Builder / SOLO 或下载 `.md`。
+- 双栏编码智能体 IDE 与多供应商兼容：修复工作台采用对标 Claude Code / Codex / Kimi Code 的双栏 IDE 架构——左栏内置四类角色智能体（安全手术官 / 架构解耦师 / 全栈护航师 / 契约核验官，角色药丸实时显示基于真实 AST/审计结果的待处理任务计数）、真实折叠工具调用轨迹（`inspect_ast_graph` / `trace_blast_radius` / `invoke_model` / `guardrail_firewall` / `guardrail_stress_test` / `verify_rescan`）、会话 Markdown 审计记录导出与底部悬浮指令台（`/` 斜杠命令补全含 `/probe` `/clear`、输入框 `@` 行内文件联想挂载与 Token 压缩估算、`Plan / Review / Auto` 三态执行模式及实时中断）；右栏提供深石墨**双栏对照（Split）/ 统一视图（Unified）**代码 Diff 工作台、**词法级行内差异高亮**、**单补丁实时微调与护栏防火墙即时复检**、**零改码护栏压测验证**、单卡批准与复制、标准 `.patch` 导出及一键沙盒应用与实时 AST 复扫。总览「首要关注」与风险详情页均支持直达智能体修复。设置页「模型供应商」内置 12 家主流预设（DeepSeek、豆包 / 火山方舟、通义千问 DashScope、硅基流动、智谱 GLM、Kimi、Google Gemini、OpenAI、Anthropic Claude、OpenRouter、Ollama 与自定义兼容接口），兼容 OpenAI / Anthropic 双协议、同源中继 `/api/agent-chat` 与直连模式，未配置模型时自动无缝运行内置确定性修复引擎。
+- 多目标 AI 上下文手术包：对任意文件（含零缺陷模块）按真实 AST 切片生成最小上下文 Markdown，支持一键切换 **TRAE SOLO** / **Claude Code（XML 标签）** / **Codex · Kimi** 三套输出格式，以四段光学刻度条拆解目标源码、上游契约、下游骨架与冻结护栏的确定性 Token 占比及压缩比例，并自动脱敏密钥字面量。
 - 多栈：JS / TS / JSX / TSX、Vue SFC（script / template / style 拆分，`v-html` 与样式规则命中）、Python（import / from import、FastAPI / Flask 路由、硬编码密钥、eval / exec / subprocess、pickle / yaml.load / torch.load 反序列化、verify=False 与 debug=True）、Go（单行 / 块级 import、`go.mod` 模块解析与供应链、HTTP 路由与端点、`exec.Command` / `template.HTML` / `InsecureSkipVerify`）、tsconfig / jsconfig `compilerOptions.paths` 别名。
 - 大仓库：文件数 > 35 默认「风险子图」，工具栏可切「全量蓝图」；子图 = 风险文件 + 高耦合核心 + 入口 + 1 跳邻接，最多 48 个文件，确定性裁剪。
 - 规则：48 条确定性规则（含 SQL 注入、路径穿越、SSRF、Python / Go 专项安全、WCAG 2.2 AA 真实色值对比度）；预设「全栈默认 / 交卷 10 秒核验 / 仅安全」；支持导入 `vibelens.rulepack/1` 自定义规则包（单包 ≤50 条，声明式正则）。
@@ -74,7 +77,7 @@ npm run preview
 - 桌面实时哨兵：绑定本地项目后监听文件变化，顶栏显示「监听中 / 已暂停」；变更只重解析受影响文件并保留当前选择。
 - 供应链：OSV.dev / deps.dev / npm Registry 免费接口，6 并发、8s 超时、IndexedDB 24h 缓存，失败静默降级并给出离线兜底。
 - 复检：每次扫描写入本地健康快照，修复后重新接入同一项目自动显示就绪分变化、阻断清零与风险包移除。
-- 交付：TRAE 三件套修复契约 ZIP、上线健康护照（PNG 2x / Markdown）、纯净架构蓝图（SVG / PNG 2x）。
+- 交付：TRAE 三件套修复契约 ZIP、上线健康护照（PNG 2x / Markdown / **OASIS SARIF 2.1.0 安全报告**，兼容 GitHub Code Scanning 与 VS Code SARIF 查看器）、纯净架构蓝图（SVG / PNG 2x / **Mermaid 流程图**）。
 - 机器可读契约：`public/llms.txt` 描述能力边界、规则包格式与契约输出规范。
 - GitHub 接入只读公开仓库；未认证 API 限额 60 次/小时，限额耗尽会明确提示「改用 ZIP / 本地文件夹」，批量拉取失败过多时中止，不生成失真的依赖图。
 

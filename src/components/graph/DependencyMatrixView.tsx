@@ -4,12 +4,32 @@ import { LAYER_LABEL, type ArchitectureGraph, type Finding } from '../../core/ty
 import { basename } from '../../core/utils/path';
 import { Icon } from '../icons';
 
+type MatrixRelationFilter = 'all' | 'violations' | 'cycle';
+
 const RELATION_LABEL: Record<MatrixRelation, string> = {
   forward: '正向分层',
   same: '同层依赖',
   reverse: '逆向跨层',
   cycle: '循环边',
 };
+
+const FILTER_OPTIONS: { id: MatrixRelationFilter; label: string; tone?: 'violations' | 'cycle' }[] = [
+  { id: 'all', label: '全部边' },
+  { id: 'violations', label: '逆向与循环', tone: 'violations' },
+  { id: 'cycle', label: '仅循环', tone: 'cycle' },
+];
+
+const FILTER_LABEL: Record<MatrixRelationFilter, string> = {
+  all: '全部边',
+  violations: '逆向与循环',
+  cycle: '仅循环',
+};
+
+function matchesRelationFilter(relation: MatrixRelation, filter: MatrixRelationFilter): boolean {
+  if (filter === 'all') return true;
+  if (filter === 'violations') return relation === 'reverse' || relation === 'cycle';
+  return relation === 'cycle';
+}
 
 const RELATION_PRIORITY: Record<MatrixRelation, number> = {
   cycle: 0,
@@ -26,6 +46,7 @@ export interface DependencyMatrixViewProps {
   onOpenSource: (path: string, line?: number) => void;
   onSimulateEdge: (cell: MatrixCell) => void;
   onOpenCapsule: (path: string) => void;
+  onCopyMermaid?: () => void;
 }
 
 /** 深石墨光学依赖结构矩阵（DSM）：行=调用方、列=被依赖方，直观暴露逆向跨层与循环依赖块。 */
@@ -37,33 +58,58 @@ export function DependencyMatrixView({
   onOpenSource,
   onSimulateEdge,
   onOpenCapsule,
+  onCopyMermaid,
 }: DependencyMatrixViewProps) {
   const matrix = useMemo(() => buildDependencyMatrix(graph, findings, 28), [graph, findings]);
   const [hovered, setHovered] = useState<{ row: number; col: number } | null>(null);
   const [pickedEdgeId, setPickedEdgeId] = useState<string | null>(null);
+  const [relationFilter, setRelationFilter] = useState<MatrixRelationFilter>('all');
+
+  const filterCounts = useMemo<Record<MatrixRelationFilter, number>>(() => {
+    let violations = 0;
+    let cycle = 0;
+    for (const cell of matrix.cells) {
+      if (cell.relation === 'cycle') {
+        cycle += 1;
+        violations += 1;
+      } else if (cell.relation === 'reverse') {
+        violations += 1;
+      }
+    }
+    return {
+      all: matrix.cells.length,
+      violations,
+      cycle,
+    };
+  }, [matrix.cells]);
+
+  const visibleCells = useMemo(
+    () => matrix.cells.filter((cell) => matchesRelationFilter(cell.relation, relationFilter)),
+    [matrix.cells, relationFilter],
+  );
 
   const defaultCell = useMemo(() => {
-    if (matrix.cells.length === 0) return null;
-    const sorted = [...matrix.cells].sort(
+    if (visibleCells.length === 0) return null;
+    const sorted = [...visibleCells].sort(
       (a, b) =>
         RELATION_PRIORITY[a.relation] - RELATION_PRIORITY[b.relation] ||
         a.fromIndex - b.fromIndex ||
         a.toIndex - b.toIndex,
     );
     return sorted[0];
-  }, [matrix.cells]);
+  }, [visibleCells]);
 
   const activeCell = useMemo(() => {
     if (hovered) {
       const under = matrix.cellMap.get(`${hovered.row}:${hovered.col}`);
-      if (under) return under;
+      if (under && matchesRelationFilter(under.relation, relationFilter)) return under;
     }
     if (pickedEdgeId) {
-      const picked = matrix.cells.find((item) => item.edgeId === pickedEdgeId);
+      const picked = visibleCells.find((item) => item.edgeId === pickedEdgeId);
       if (picked) return picked;
     }
     return defaultCell;
-  }, [hovered, pickedEdgeId, matrix.cellMap, matrix.cells, defaultCell]);
+  }, [hovered, pickedEdgeId, matrix.cellMap, visibleCells, defaultCell, relationFilter]);
 
   if (matrix.rows.length === 0) {
     return (
@@ -95,6 +141,30 @@ export function DependencyMatrixView({
             </span>
           )}
         </div>
+        <div className="dsm-filter" role="group" aria-label="按依赖性质筛选矩阵边">
+          {FILTER_OPTIONS.map((option) => {
+            const count = filterCounts[option.id];
+            const active = relationFilter === option.id;
+            return (
+              <button
+                key={option.id}
+                type="button"
+                className={[
+                  'dsm-filter-btn',
+                  active ? 'on' : '',
+                  option.tone ? `tone-${option.tone}` : '',
+                ]
+                  .filter(Boolean)
+                  .join(' ')}
+                aria-pressed={active}
+                onClick={() => setRelationFilter(option.id)}
+              >
+                <span>{option.label}</span>
+                {count > 0 && <span className="dsm-filter-count mono">{count}</span>}
+              </button>
+            );
+          })}
+        </div>
         <ul className="dsm-legend" aria-label="矩阵颜色编码">
           <li>
             <i className="dsm-swatch rel-forward" aria-hidden="true" />
@@ -114,6 +184,15 @@ export function DependencyMatrixView({
           </li>
         </ul>
       </div>
+
+      {relationFilter !== 'all' && visibleCells.length === 0 && (
+        <div className="dsm-filter-note" role="status">
+          <span>当前筛选「{FILTER_LABEL[relationFilter]}」下暂无匹配依赖边，矩阵行列坐标已保持不变。</span>
+          <button type="button" className="dsm-btn" onClick={() => setRelationFilter('all')}>
+            显示全部边
+          </button>
+        </div>
+      )}
 
       <div className="dsm-scroll" onMouseLeave={() => setHovered(null)}>
         <table className="dsm-table" aria-label="文件依赖结构矩阵（行调用列）">
@@ -176,7 +255,9 @@ export function DependencyMatrixView({
                   </th>
                   {matrix.rows.map((col) => {
                     const isDiag = row.index === col.index;
-                    const cell = isDiag ? undefined : matrix.cellMap.get(`${row.index}:${col.index}`);
+                    const rawCell = isDiag ? undefined : matrix.cellMap.get(`${row.index}:${col.index}`);
+                    const cell =
+                      rawCell && matchesRelationFilter(rawCell.relation, relationFilter) ? rawCell : undefined;
                     const cross = hovered?.row === row.index || hovered?.col === col.index;
                     const isPicked = Boolean(cell && activeCell?.edgeId === cell.edgeId);
 
@@ -258,6 +339,17 @@ export function DependencyMatrixView({
                 <Icon name="flask" size={13} />
                 推演断开
               </button>
+              {onCopyMermaid && (
+                <button
+                  type="button"
+                  className="dsm-btn"
+                  title="复制确定性 Mermaid 架构流程图代码"
+                  onClick={onCopyMermaid}
+                >
+                  <Icon name="architecture" size={13} />
+                  复制 Mermaid
+                </button>
+              )}
               <button
                 type="button"
                 className="dsm-btn accent"
@@ -268,7 +360,26 @@ export function DependencyMatrixView({
             </div>
           </>
         ) : (
-          <span className="dsm-edge-meta">当前文件之间无直接内部导入边，点击左侧任意文件行可查看影响面。</span>
+          <>
+            <span className="dsm-edge-meta">
+              {relationFilter !== 'all' && matrix.cells.length > 0
+                ? `当前筛选「${FILTER_LABEL[relationFilter]}」下无匹配依赖边，切回全部边或点击左侧文件行可查看影响面。`
+                : '当前文件之间无直接内部导入边，点击左侧任意文件行可查看影响面。'}
+            </span>
+            {onCopyMermaid && (
+              <div className="dsm-readout-actions">
+                <button
+                  type="button"
+                  className="dsm-btn"
+                  title="复制确定性 Mermaid 架构流程图代码"
+                  onClick={onCopyMermaid}
+                >
+                  <Icon name="architecture" size={13} />
+                  复制 Mermaid
+                </button>
+              </div>
+            )}
+          </>
         )}
       </div>
     </div>

@@ -41,6 +41,7 @@ export interface GraphToolbarProps {
   onOpenSimulation: (seed?: { path: string; mode: 'remove-edge'; edgeId: string }) => void;
   onOpenSource: (path: string, line?: number) => void;
   onExportBlueprint: (kind: 'svg' | 'png') => Promise<void>;
+  onCopyMermaid?: () => void;
 }
 
 /** 架构探索页顶栏、筛选工具条、依赖追踪栏与最小影响拆环建议条。 */
@@ -75,6 +76,7 @@ export function GraphToolbar({
   onOpenSimulation,
   onOpenSource,
   onExportBlueprint,
+  onCopyMermaid,
 }: GraphToolbarProps) {
   const [exportOpen, setExportOpen] = useState(false);
 
@@ -176,6 +178,17 @@ export function GraphToolbar({
             <Icon name="flask" />
             推演
           </button>
+          {onCopyMermaid && (
+            <button
+              className="tool-btn"
+              type="button"
+              title="复制确定性 Mermaid 架构流程图代码"
+              onClick={onCopyMermaid}
+            >
+              <Icon name="architecture" />
+              Mermaid
+            </button>
+          )}
           <div
             className="blueprint-export"
             onBlur={(event) => {

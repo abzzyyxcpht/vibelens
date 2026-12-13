@@ -2,13 +2,17 @@ import { useMemo, useState } from 'react';
 import { buildHealthPassport } from '../core/health/metrics';
 import { describeParseCoverage } from '../core/health/parseCoverage';
 import { PASSPORT_SIZE, renderPassportMarkdown, renderPassportSummary, renderPassportSvg } from '../core/health/passport';
+import { renderSarifJson } from '../core/health/sarif';
+import { downloadText } from '../core/ingest/download';
 import { copyWithFeedback } from '../lib/clipboard';
 import { downloadMarkdown, downloadPngFromSvg, safeFileName, svgDataUrl } from '../lib/export';
 import { useAppStore } from '../state/store';
+import { notify } from '../state/toast';
 import { OverlayShell } from './OverlayShell';
 
 export function PassportOverlay() {
   const snapshot = useAppStore((state) => state.healthSnapshot);
+  const findings = useAppStore((state) => state.findings);
   const setOverlay = useAppStore((state) => state.setOverlay);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -34,6 +38,16 @@ export function PassportOverlay() {
     if (!passport) return;
     setError(null);
     downloadMarkdown(`${safeFileName(passport.label)}-passport.md`, renderPassportMarkdown(passport));
+  };
+
+  const exportSarif = () => {
+    if (!passport) return;
+    setError(null);
+    downloadText(`${safeFileName(passport.label)}.sarif.json`, renderSarifJson({ label: passport.label, findings }));
+    notify('已导出 SARIF 2.1.0 安全审计报告（兼容 GitHub Code Scanning）', {
+      tone: 'ok',
+      key: 'passport-sarif',
+    });
   };
 
   const copyReadmeSummary = () => {
@@ -72,6 +86,9 @@ export function PassportOverlay() {
               </button>
               <button className="btn" type="button" onClick={exportMarkdown}>
                 导出 Markdown
+              </button>
+              <button className="btn" type="button" onClick={exportSarif}>
+                导出 SARIF 2.1
               </button>
               <button className="btn primary" type="button" disabled={busy} onClick={() => void exportPng()}>
                 {busy ? '导出中' : '导出 PNG 2x'}

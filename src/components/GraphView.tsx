@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { recommendCycleBreaks } from '../core/graph/cycleBreak';
+import { renderMermaidGraph } from '../core/graph/mermaid';
 import { buildFocusSubgraph } from '../core/graph/subgraph';
 import { traceDependencies, traceRoute } from '../core/graph/trace';
 import type { TraceDepth, TraceDirection } from '../core/graph/trace';
 import { renderBlueprintSvg } from '../core/health/blueprint';
 import type { ArchitectureNode, LayerId, Severity } from '../core/types';
+import { copyWithFeedback } from '../lib/clipboard';
 import { downloadPngFromSvg, downloadSvgFile, safeFileName } from '../lib/export';
 import { useAppStore } from '../state/store';
 import { EmptyWorkspace } from './EmptyWorkspace';
@@ -224,6 +226,15 @@ export function GraphView() {
     [graph, source?.label],
   );
 
+  const copyMermaid = useCallback(() => {
+    const result = renderMermaidGraph(graph, findings);
+    const trimmedHint = result.trimmed ? '（已按核心风险子图裁剪）' : '';
+    void copyWithFeedback(
+      result.code,
+      `已复制 Mermaid 架构图（${result.nodeCount} 节点 / ${result.edgeCount} 条边）${trimmedHint}`,
+    );
+  }, [graph, findings]);
+
   const relatedFinding = useMemo(
     () =>
       findings.find((item) =>
@@ -278,6 +289,7 @@ export function GraphView() {
           onOpenSimulation={openSimulation}
           onOpenSource={openSource}
           onExportBlueprint={exportBlueprint}
+          onCopyMermaid={copyMermaid}
         />
       )}
 
@@ -327,6 +339,7 @@ export function GraphView() {
               focusNode(path);
               setOverlay('capsule');
             }}
+            onCopyMermaid={copyMermaid}
           />
         ) : (
           <>
