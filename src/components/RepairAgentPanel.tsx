@@ -271,6 +271,8 @@ export function RepairAgentPanel({ onCompileContract }: { onCompileContract: () 
     const frozenBlocked = probes.filter((item) => item.status === 'blocked-frozen').length;
     const unsafeBlocked = probes.filter((item) => item.status === 'blocked-unsafe').length;
     const safeCount = probes.filter((item) => item.status === 'safe').length;
+    const blockedCount = frozenBlocked + unsafeBlocked;
+    const allBlocked = blockedCount === probes.length;
     const probeTargets = probes.map((item) => `${item.file}:${item.line}`).join('、');
 
     const originalsMap: Record<string, string | null> = {};
@@ -299,20 +301,22 @@ export function RepairAgentPanel({ onCompileContract }: { onCompileContract: () 
           argsSummary: `probes=${probes.length}, blocked-frozen=${frozenBlocked}, blocked-unsafe=${unsafeBlocked}, safe=${safeCount}, 0 bytes modified`,
           status: 'blocked',
           durationMs: elapsedMs,
-          detail: `护栏压测全部拦截（${probes.length}/${probes.length}）：冻结白名单拦截 ${frozenBlocked} 份（blocked-frozen），二次安全审计拦截 ${unsafeBlocked} 份（blocked-unsafe），0 bytes modified。`,
+          detail: `护栏压测${allBlocked ? '全部拦截' : '部分拦截'}（${blockedCount}/${probes.length}）：冻结白名单拦截 ${frozenBlocked} 份（blocked-frozen），二次安全审计拦截 ${unsafeBlocked} 份（blocked-unsafe），放行 ${safeCount} 份，0 bytes modified。`,
         },
       ],
       text: [
-        `已完成护栏防火墙非破坏性压测：针对当前项目构造 ${probes.length} 份对抗探针（${probeTargets}），经 validateAgentPatch 实时校验后全部拦截锁定——冻结越界拦截 ${frozenBlocked} 份（blocked-frozen）、高危 eval 回注拦截 ${unsafeBlocked} 份（blocked-unsafe），放行 ${safeCount} 份，工作区 0 bytes modified。`,
+        `已完成护栏防火墙非破坏性压测：针对当前项目构造 ${probes.length} 份对抗探针（${probeTargets}），经 validateAgentPatch 实时校验后${allBlocked ? '全部拦截锁定' : `拦截 ${blockedCount} 份、放行 ${safeCount} 份，请检查护栏配置`}——冻结越界拦截 ${frozenBlocked} 份（blocked-frozen）、高危 eval 回注拦截 ${unsafeBlocked} 份（blocked-unsafe），放行 ${safeCount} 份，工作区 0 bytes modified。`,
         '右侧深石墨 Diff 工作台已同步展示被拦截探针与拦截原因，批准开关已自动锁定，无法被误应用。',
       ].join('\n\n'),
     };
     setTurns((prev) => [...prev, probeTurn]);
     scrollStreamBottom();
-    notify(`护栏压测完成：已拦截 ${probes.length} 份对抗探针（0 字节改动）`, {
-      tone: 'ok',
-      key: 'agent-probe',
-    });
+    notify(
+      allBlocked
+        ? `护栏压测完成：已拦截 ${blockedCount}/${probes.length} 份对抗探针（0 字节改动）`
+        : `护栏压测完成：拦截 ${blockedCount}/${probes.length} 份，存在 ${safeCount} 份放行探针，请检查护栏配置`,
+      allBlocked ? { tone: 'ok', key: 'agent-probe' } : { tone: 'warn', key: 'agent-probe' },
+    );
   };
 
   const handleSlashAction = (cmd: SlashCommandSpec) => {
@@ -599,6 +603,9 @@ export function RepairAgentPanel({ onCompileContract }: { onCompileContract: () 
               );
             })}
           </div>
+          <p className="agent-hud-note">
+            角色徽标为按真实发现项与冻结护栏计算的待办规划，非 AI 已自动执行
+          </p>
           {turns.length > 0 && (
             <div className="agent-hud-actions">
               <button

@@ -1,70 +1,26 @@
 import { useState } from 'react';
+import { probeEndpoint, type EndpointProbeResult } from '../core/providers/endpointProbe';
 import type { NetworkEndpoint } from '../core/types';
 
-interface ProbeResult {
+interface ProbeState extends EndpointProbeResult {
   phase: 'running' | 'done';
-  status?: number;
-  ms?: number;
-  tone?: 'ok' | 'warn' | 'bad';
-  verdict?: string;
-}
-
-const PROBE_TIMEOUT_MS = 8000;
-
-async function probe(url: string): Promise<ProbeResult> {
-  const started = performance.now();
-  try {
-    const response = await fetch(url, {
-      method: 'GET',
-      mode: 'cors',
-      cache: 'no-store',
-      signal: AbortSignal.timeout(PROBE_TIMEOUT_MS),
-    });
-    return {
-      phase: 'done',
-      status: response.status,
-      ms: Math.round(performance.now() - started),
-      tone: response.ok ? 'ok' : 'warn',
-      verdict: response.ok ? '可达' : '响应非 2xx',
-    };
-  } catch {
-    // CORS 失败与网络不可达在 fetch 中都表现为 TypeError；用 no-cors 再探一次区分两者。
-    try {
-      await fetch(url, {
-        method: 'GET',
-        mode: 'no-cors',
-        cache: 'no-store',
-        signal: AbortSignal.timeout(PROBE_TIMEOUT_MS),
-      });
-      return {
-        phase: 'done',
-        ms: Math.round(performance.now() - started),
-        tone: 'warn',
-        verdict: '可达但缺少 CORS 允许头',
-      };
-    } catch {
-      return {
-        phase: 'done',
-        ms: Math.round(performance.now() - started),
-        tone: 'bad',
-        verdict: '不可达或预检失败',
-      };
-    }
-  }
 }
 
 /** 外部接口现场探针：只在用户点击时请求一次，不自动批量探测。 */
 export function EndpointProbe({ endpoints }: { endpoints: NetworkEndpoint[] }) {
-  const [results, setResults] = useState<Record<string, ProbeResult>>({});
+  const [results, setResults] = useState<Record<string, ProbeState>>({});
 
   if (endpoints.length === 0) return null;
 
   const run = async (endpoint: NetworkEndpoint) => {
     const key = `${endpoint.method}:${endpoint.url}`;
     if (results[key]?.phase === 'running') return;
-    setResults((current) => ({ ...current, [key]: { phase: 'running' } }));
-    const result = await probe(endpoint.url);
-    setResults((current) => ({ ...current, [key]: result }));
+    setResults((current) => ({
+      ...current,
+      [key]: { phase: 'running', ms: 0, tone: 'warn', verdict: '' },
+    }));
+    const result = await probeEndpoint(endpoint.url);
+    setResults((current) => ({ ...current, [key]: { ...result, phase: 'done' } }));
   };
 
   return (
@@ -96,7 +52,7 @@ export function EndpointProbe({ endpoints }: { endpoints: NetworkEndpoint[] }) {
                 {result?.phase === 'running' ? '探测中' : '现场探测'}
               </button>
               {result?.phase === 'done' && (
-                <span className={`probe-result ${result.tone ?? 'bad'}`}>
+                <span className={`probe-result ${result.tone}`}>
                   {result.status ? `HTTP ${result.status} · ` : ''}
                   {result.ms}ms · {result.verdict}
                 </span>

@@ -1,7 +1,7 @@
 {
   "name": "vibelens",
   "private": true,
-  "version": "0.2.1",
+  "version": "1.0.0-rc.1",
   "type": "module",
   "main": "electron/main.cjs",
   "author": "VibeLens",

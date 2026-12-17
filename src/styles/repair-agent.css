@@ -52,6 +52,14 @@
   gap: 4px;
 }
 
+.agent-hud-note {
+  flex: 1 0 100%;
+  margin: 0;
+  font-size: var(--fs-10);
+  color: var(--ink-3);
+  background: var(--panel);
+}
+
 .agent-role-pill {
   display: inline-flex;
   align-items: center;

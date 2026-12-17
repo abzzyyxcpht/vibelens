@@ -173,6 +173,10 @@ function escapeXmlAttr(value: string): string {
     .replace(/>/g, '&gt;');
 }
 
+function escapeXmlText(value: string): string {
+  return value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
 interface CapsuleSourceSlice {
   lang: string;
   totalLines: number;
@@ -201,6 +205,7 @@ interface CapsuleRenderContext {
   frozenPaths: string[];
   cycleBreak: ReturnType<typeof recommendCycleBreaks>[number] | null;
   sourceSlice: CapsuleSourceSlice | null;
+  secrets: string[];
   opts: Required<ContextCapsuleOptions>;
 }
 
@@ -360,26 +365,29 @@ function renderTraeSections(ctx: CapsuleRenderContext): RenderedCapsuleSections 
 }
 
 function renderClaudeSections(ctx: CapsuleRenderContext): RenderedCapsuleSections {
+  const esc = (value: string): string => escapeXmlText(redactSecrets(value, ctx.secrets));
   const headerLines: string[] = [
     `<vibelens_context target="${escapeXmlAttr(ctx.targetPath)}" project="${escapeXmlAttr(ctx.projectLabel)}" generator="VibeLens-AST-Slicer" format="claude">`,
     '<module_profile>',
-    `path: ${ctx.targetPath}`,
-    `layer: ${ctx.layerLabel} (${ctx.layerReason})`,
+    `path: ${esc(ctx.targetPath)}`,
+    `layer: ${esc(ctx.layerLabel)} (${esc(ctx.layerReason)})`,
     `metrics: loc=${ctx.loc}, fan_in=${ctx.fanIn}, fan_out=${ctx.fanOut}, blast_score=${ctx.blastScore}/100, affected_files=${ctx.affectedFiles}`,
   ];
 
   if (ctx.uniqueExports.length > 0) {
-    headerLines.push(`exports: ${ctx.uniqueExports.join(', ')}`);
+    headerLines.push(`exports: ${ctx.uniqueExports.map(esc).join(', ')}`);
   }
   if (ctx.targetRoutes.length > 0) {
-    headerLines.push(`routes: ${ctx.targetRoutes.map((r) => `${r.method} ${r.path} (L${r.line})`).join('; ')}`);
+    headerLines.push(`routes: ${ctx.targetRoutes.map((r) => esc(`${r.method} ${r.path} (L${r.line})`)).join('; ')}`);
   }
   if (ctx.targetEndpoints.length > 0) {
-    headerLines.push(`endpoints: ${ctx.targetEndpoints.map((ep) => `${ep.method} ${ep.url} (L${ep.line})`).join('; ')}`);
+    headerLines.push(
+      `endpoints: ${ctx.targetEndpoints.map((ep) => esc(`${ep.method} ${ep.url} (L${ep.line})`)).join('; ')}`,
+    );
   }
   if (ctx.directDeps.length > 0) {
     headerLines.push(
-      `direct_packages: ${ctx.directDeps.map((d) => `${d.name}@${d.version || 'latest'} (${d.ecosystem})`).join(', ')}`,
+      `direct_packages: ${ctx.directDeps.map((d) => esc(`${d.name}@${d.version || 'latest'} (${d.ecosystem})`)).join(', ')}`,
     );
   }
   headerLines.push('</module_profile>');
@@ -388,7 +396,7 @@ function renderClaudeSections(ctx: CapsuleRenderContext): RenderedCapsuleSection
     headerLines.push('', `<static_findings count="${ctx.targetFindings.length}">`);
     for (const finding of ctx.targetFindings) {
       headerLines.push(
-        `- [${SEVERITY_LABEL[finding.severity]}] ${finding.ruleId} (${finding.cwe}) L${finding.line}: ${finding.title} — ${finding.suggestion}`,
+        `- [${SEVERITY_LABEL[finding.severity]}] ${esc(finding.ruleId)} (${esc(finding.cwe)}) L${finding.line}: ${esc(finding.title)} — ${esc(finding.suggestion)}`,
       );
     }
     headerLines.push('</static_findings>');
@@ -399,12 +407,12 @@ function renderClaudeSections(ctx: CapsuleRenderContext): RenderedCapsuleSection
     const guardLines: string[] = [
       '<frozen_guardrails>',
       'allowed_edit:',
-      `- ${ctx.targetPath}`,
+      `- ${esc(ctx.targetPath)}`,
     ];
     if (ctx.frozenPaths.length > 0) {
       guardLines.push(`readonly_frozen (count=${ctx.frozenPaths.length}):`);
       for (const path of ctx.frozenPaths.slice(0, 16)) {
-        guardLines.push(`- ${path}`);
+        guardLines.push(`- ${esc(path)}`);
       }
       if (ctx.frozenPaths.length > 16) {
         guardLines.push(`- ... (${ctx.frozenPaths.length - 16} additional readonly files)`);
@@ -414,7 +422,7 @@ function renderClaudeSections(ctx: CapsuleRenderContext): RenderedCapsuleSection
     }
     if (ctx.cycleBreak) {
       guardLines.push(
-        `cycle_break_hint: ${ctx.cycleBreak.fromPath}:${ctx.cycleBreak.line} -> ${ctx.cycleBreak.toPath} (${ctx.cycleBreak.reason})`,
+        `cycle_break_hint: ${esc(ctx.cycleBreak.fromPath)}:${ctx.cycleBreak.line} -> ${esc(ctx.cycleBreak.toPath)} (${esc(ctx.cycleBreak.reason)})`,
       );
     }
     guardLines.push('</frozen_guardrails>');
@@ -432,7 +440,7 @@ function renderClaudeSections(ctx: CapsuleRenderContext): RenderedCapsuleSection
       if (caller.excerpts.length > 0) {
         callerLines.push('```text');
         for (const row of caller.excerpts) {
-          callerLines.push(`${String(row.line).padStart(4, ' ')} | ${row.text}`);
+          callerLines.push(`${String(row.line).padStart(4, ' ')} | ${esc(row.text)}`);
         }
         callerLines.push('```');
       }
@@ -450,8 +458,9 @@ function renderClaudeSections(ctx: CapsuleRenderContext): RenderedCapsuleSection
     const calleeLines: string[] = [`<callee_exports count="${ctx.callees.length}">`];
     for (const callee of ctx.callees.slice(0, 12)) {
       const exp = callee.exports.length > 0 ? callee.exports.slice(0, 10).join(', ') : 'none';
-      const routeSuffix = callee.routes.length > 0 ? ` | routes=[${callee.routes.slice(0, 4).join('; ')}]` : '';
-      calleeLines.push(`- ${callee.path} [${callee.layer}]: exports=[${exp}]${routeSuffix}`);
+      const routeSuffix =
+        callee.routes.length > 0 ? ` | routes=[${esc(callee.routes.slice(0, 4).join('; '))}]` : '';
+      calleeLines.push(`- ${esc(callee.path)} [${esc(callee.layer)}]: exports=[${esc(exp)}]${routeSuffix}`);
     }
     calleeLines.push('</callee_exports>');
     callees = calleeLines.join('\n');
@@ -465,7 +474,7 @@ function renderClaudeSections(ctx: CapsuleRenderContext): RenderedCapsuleSection
       '```' + slice.lang,
     ];
     slice.shownLines.forEach((text, idx) => {
-      sourceLines.push(`${String(idx + 1).padStart(4, ' ')} | ${text}`);
+      sourceLines.push(`${String(idx + 1).padStart(4, ' ')} | ${esc(text)}`);
     });
     if (slice.truncated) {
       sourceLines.push(`... truncated after line ${slice.shownLines.length} (${slice.omittedCount} lines omitted) ...`);
@@ -781,6 +790,7 @@ export function compileContextCapsule(input: ContextCapsuleInput): ContextCapsul
     frozenPaths,
     cycleBreak: cycleBreaks[0] ?? null,
     sourceSlice,
+    secrets,
     opts,
   };
 

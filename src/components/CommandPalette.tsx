@@ -160,9 +160,12 @@ export function CommandPalette({ onClose }: { onClose(): void }) {
         () => {
           const current = useAppStore.getState();
           const result = renderMermaidGraph(current.graph, current.findings);
+          const trimmedHint = result.trimmed
+            ? `；已裁剪，仅核心风险子图（${result.nodeCount}/${result.totalFileCount} 文件）`
+            : '';
           void copyWithFeedback(
             result.code,
-            `已复制 Mermaid 架构图（${result.nodeCount} 节点 · ${result.edgeCount} 边）`,
+            `已复制 Mermaid 架构图（${result.nodeCount} 节点 · ${result.edgeCount} 边）${trimmedHint}`,
           );
         },
         'mermaid flowchart diagram graph markdown export',

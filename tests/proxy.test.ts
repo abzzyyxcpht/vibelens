@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { buildDeepAuditSlice } from '../src/core/deepAudit/slice';
+import { probeEndpoint } from '../src/core/providers/endpointProbe';
 import { handleDeepAudit } from '../server/deepAuditHandler';
 import { analyzeSample } from './helpers';
 
@@ -133,5 +134,58 @@ describe('deep audit proxy degradation', () => {
     expect(response.status).toBe(504);
     const data = (await response.json()) as { code: string };
     expect(data.code).toBe('upstream_timeout');
+  });
+});
+
+describe('外部接口探针（只读、单次、不携带源码）', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('2xx 返回可达状态码，且只发一次无 body 的 GET', async () => {
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true, status: 200 });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const result = await probeEndpoint('https://api.example.test/health');
+
+    expect(result).toMatchObject({ status: 200, tone: 'ok', verdict: '可达' });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(url).toBe('https://api.example.test/health');
+    expect(init).toMatchObject({ method: 'GET', mode: 'cors', cache: 'no-store' });
+    expect(init.body).toBeUndefined();
+  });
+
+  it('非 2xx 标记为警示但保留状态码', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, status: 503 }));
+
+    const result = await probeEndpoint('https://api.example.test/down');
+
+    expect(result.status).toBe(503);
+    expect(result.tone).toBe('warn');
+    expect(result.verdict).toBe('响应非 2xx');
+  });
+
+  it('CORS 失败后以 no-cors 复探，并说明缺少允许头', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockRejectedValueOnce(new TypeError('Failed to fetch'))
+      .mockResolvedValueOnce({ ok: false, status: 0 });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const result = await probeEndpoint('https://api.example.test/cors');
+
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(fetchMock.mock.calls[1][1]).toMatchObject({ mode: 'no-cors' });
+    expect(result).toMatchObject({ tone: 'warn', verdict: '可达但缺少 CORS 允许头' });
+  });
+
+  it('两次均失败时标记不可达且不抛出异常', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('offline')));
+
+    const result = await probeEndpoint('https://api.example.test/offline');
+
+    expect(result).toMatchObject({ tone: 'bad', verdict: '不可达或预检失败' });
+    expect(result.ms).toBeGreaterThanOrEqual(0);
   });
 });

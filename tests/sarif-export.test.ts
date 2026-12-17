@@ -54,8 +54,8 @@ describe('SARIF 2.1.0 security export', () => {
       const [run] = parsed.runs;
       expect(run.tool.driver.name).toBe('VibeLens');
       expect(run.tool.driver.fullName).toBe('码镜 VibeLens Layer 0');
-      expect(run.tool.driver.version).toBe('0.2.1');
-      expect(run.tool.driver.informationUri).toBe('https://github.com/vibelens');
+      expect(run.tool.driver.version).toBe('1.0.0-rc.1');
+      expect(run.tool.driver.informationUri).toBe('https://github.com/abzzyyxcpht/vibelens');
 
       // Rules: deduplicated, sorted by id, with CWE & category tags
       const ruleIds = run.tool.driver.rules.map((rule) => rule.id);
@@ -178,6 +178,25 @@ describe('SARIF 2.1.0 security export', () => {
     expect(secretResult?.level).toBe('error');
     expect(secretResult?.message.text).not.toContain(rawSecret);
     expect(secretResult?.message.text).toContain('vibe****3210');
+  });
+
+  it('encodes artifact URIs for spaces and reserved characters and exports an empty project cleanly', () => {
+    const finding = makeSyntheticFinding({
+      id: 'SYN-002:src/my dir/a#b?.ts:3:1',
+      file: 'src/my dir/a#b?.ts',
+      line: 3,
+    });
+    const report = buildSarifReport({ label: 'uri-check', findings: [finding] });
+    expect(report.runs[0].results[0].locations[0].physicalLocation.artifactLocation.uri).toBe(
+      'src/my%20dir/a%23b%3F.ts',
+    );
+
+    const emptyJson = renderSarifJson({ label: 'empty-project', findings: [] });
+    const emptyReport = JSON.parse(emptyJson) as ReturnType<typeof buildSarifReport>;
+    expect(emptyReport.version).toBe('2.1.0');
+    expect(emptyReport.runs[0].tool.driver.rules).toEqual([]);
+    expect(emptyReport.runs[0].results).toEqual([]);
+    expect(emptyJson).toBe(renderSarifJson({ label: 'empty-project', findings: [] }));
   });
 
   it('renders a clean Markdown CI badge snippet for HealthPassport without emojis', () => {

@@ -5,8 +5,16 @@ import { fnv1a, formatNumber } from '../utils/hash';
 
 const SARIF_SCHEMA = 'https://json.schemastore.org/sarif-2.1.0.json' as const;
 const SARIF_VERSION = '2.1.0' as const;
-const DEFAULT_TOOL_VERSION = '0.2.1';
-const TOOL_INFORMATION_URI = 'https://github.com/vibelens' as const;
+const DEFAULT_TOOL_VERSION = '1.0.0-rc.1';
+const TOOL_INFORMATION_URI = 'https://github.com/abzzyyxcpht/vibelens' as const;
+
+function toArtifactUri(filePath: string): string {
+  return filePath
+    .replace(/\\/g, '/')
+    .split('/')
+    .map((segment) => encodeURIComponent(segment))
+    .join('/');
+}
 
 const SECURITY_CATEGORIES: ReadonlySet<FindingCategory> = new Set([
   'secret',
@@ -88,7 +96,7 @@ export interface SarifRun {
       name: 'VibeLens';
       fullName: '码镜 VibeLens Layer 0';
       version: string;
-      informationUri: 'https://github.com/vibelens';
+      informationUri: string;
       rules: SarifReportingDescriptor[];
     };
   };
@@ -268,7 +276,7 @@ export function buildSarifReport(input: SarifReportInput): SarifReport {
         {
           physicalLocation: {
             artifactLocation: {
-              uri: finding.file.replace(/\\/g, '/'),
+              uri: toArtifactUri(finding.file),
             },
             region: {
               startLine,

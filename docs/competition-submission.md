@@ -13,7 +13,7 @@
 |---|---|---|
 | **应用价值** | 30% / 30% | 切中每一位 TRAE / AI 编程用户的第一痛点：**看懂 AI 写出的代码结构 + 改一处不改崩全局 + 交卷/上线前挡住致命隐患**。零 API Key、断网可用，支持本地文件夹 / ZIP / 公开 GitHub 仓库 / Windows 桌面实时监听；覆盖 JS/TS、React、Vue SFC、Python（FastAPI/PyTorch）与 Go 全栈。 |
 | **创新性** | 30% / 20% | 首创 **「双视图光学透视（拓扑 + DSM 依赖矩阵）→ 冲击波与拆环推演 → TRAE 上下文手术包（Token 压缩）→ TRAE SOLO 修复契约 → 沙盒试修与冻结哈希复检」** 全生命周期确定性闭环。即使项目零缺陷也能为任意模块生成带只读护栏的精简上下文包，真正融入 TRAE 日常开发。 |
-| **技术实现** | 20% / 20% | 纯端侧 Web Worker Babel AST + Vue/Python/Go 静态解析；Tarjan SCC、依赖结构矩阵（分层纯净度 / 耦合密度 / 违规筛选）与反事实图推演（`simulateChange`）；48 条高置信确定性规则 + WCAG 2.2 AA 真实色值对比度；**双栏编码智能体 IDE（四角色实时分工计数、真实工具调用轨迹、`/` 斜杠命令含 `/probe` 护栏压测、输入 `@` 行内联想、`Plan / Review / Auto` 三态模式、深石墨 Split/Unified 词法 Diff + 实时微调复检 + 审计记录与 `.patch` 导出）+ 12 家双协议模型供应商 + 多目标上下文手术包（TRAE/Claude/Codex）+ OASIS SARIF 2.1.0 & Mermaid 确定性导出**；**35 组 / 195 条单元测试全通过**；自身代码以 48 条规则自检 **100 / 100（0 阻断 0 警示）**；支持 **单文件离线 HTML（`release/VibeLens.html`）** 与 Electron 安全沙盒桌面实时哨兵。 |
+| **技术实现** | 20% / 20% | 纯端侧 Web Worker Babel AST + Vue/Python/Go 静态解析；Tarjan SCC、依赖结构矩阵（分层纯净度 / 耦合密度 / 违规筛选）与反事实图推演（`simulateChange`）；48 条高置信确定性规则 + WCAG 2.2 AA 真实色值对比度；**双栏编码智能体 IDE（四角色实时分工计数、真实工具调用轨迹、`/` 斜杠命令含 `/probe` 护栏压测、输入 `@` 行内联想、`Plan / Review / Auto` 三态模式、深石墨 Split/Unified 词法 Diff + 实时微调复检 + 审计记录与 `.patch` 导出）+ 12 家双协议模型供应商 + 多目标上下文手术包（TRAE/Claude/Codex）+ OASIS SARIF 2.1.0 & Mermaid 确定性导出**；**35 组 / 201 条单元测试全通过**；自身代码以 48 条规则自检 **100 / 100（0 阻断 0 警示）**；支持 **单文件离线 HTML（`release/VibeLens.html`）** 与 Electron 安全沙盒桌面实时哨兵。 |
 | **交互体验及审美** | 20% / 20% | 原创「镜台」光学仪器 × 编辑部视觉系统（Gallery 暖纸 + Darkroom 暗室双主题、自托管 Geist/Geist Mono 字体、折光镜片品牌系统、双栏编码智能体 IDE 与深石墨光学分屏 Diff 观测面、技术栈构成刻度条、耦合象限散点图、侧边栏动态计数与实时修复收益预演条）；Playwright 像素级验证 `1440 / 375` × 双主题共 **112 个界面状态 0 横向溢出、0 对比度违例、0 页面报错**；`Ctrl/⌘+K` 命令面板、右键菜单、和弦快捷键与粘贴片段快检。 |
 | **展示与表达** | — / 10% | 内置 4 个真实多文件样本（含「科研实验 · AI 推理与 Go 网关」），打开即走完 60 秒完整闭环；在浏览器内点击「沙盒试修并复检」即可现场看到真实 AST 重扫、阻断骤降、冻结文件 0 改动与源码红绿对照，不依赖外网与现场 API 稳定性。 |
 
@@ -62,7 +62,7 @@
   3. `xss-coupling-lab`（XSS 注入与三方循环耦合）
   4. `ai-research-backend`（Python FastAPI/PyTorch 反序列化、SQLi/路径穿越/SSRF 与 Go Gin 网关）
 - **实测工程门禁**：
-  - 单元测试：**35 个测试文件 / 195 条测试全通过**
+  - 单元测试：**35 个测试文件 / 201 条测试全通过**，SARIF 报告经官方 2.1.0 JSON Schema 校验通过
   - 自身代码自检（`npm run audit:self`）：**48 条规则扫描 `src/`，0 阻断、0 警示、就绪分 100 / 100**
   - 响应式与无障碍实测（Playwright Chromium）：1440 / 375 × Gallery / Darkroom 双主题 **28 状态（共 112 态）0 页面报错、0 对比度违例、0 横向溢出**；单文件离线 HTML 经 `scripts/check-standalone.py` 断网实测全样本 0 报错、0 外部请求
   - 自动化交付与 CI：仓库内置 [vercel.json](../vercel.json)（生产安全响应头 + `/api/deep-audit` 路由）、[.github/workflows/ci.yml](../.github/workflows/ci.yml)（五项质量门禁 CI）、单文件离线版 `release/VibeLens.html`、Windows 0.2.1 桌面双安装包与 10 页路演文稿 [vibelens-defense-deck.pptx](vibelens-defense-deck.pptx)
@@ -88,7 +88,7 @@
 | **0:55–1:30** | 切样本 3「评论区 · 注入与循环耦合」→ 总览页（[overview.png](screenshots/flagship-delivery/overview.png)）→ 点「推演拆环」（[simulation.png](screenshots/simulation.png)） | 展示结构推理深度：“总览页不仅给出五维就绪分和文件点阵，还通过 Tarjan SCC 和反事实图推演，直接算出最该断开的逆向跨层边 `api.js:1 → session.js`。点一下‘推演拆环’，沙盘立即证明断开这一条边环分量 `-1`，且只影响 2 个文件——点文件路径还能直达源码行。” |
 | **1:30–2:15** | 「风险中心」点「纳入筛选结果」→「修复工作台」→ 点「编译 TRAE SOLO 契约」→ 展示 7 项质检 +「复制 TRAE 指令」→ 点「沙盒试修并复检」（[repair-sandbox.png](screenshots/flagship-delivery/repair-sandbox.png)） | **全场最高潮（闭环核爆点）**：“把勾选的风险编译成 TRAE SOLO 手术契约：明确 5 个允许修改的手术靶点、6 个绝对冻结的白名单文件，通过 7 项质量检查，一键就能复制 TRAE 执行指令或写入 `.trae/`。现在我们点击‘沙盒试修并复检’——码镜严格只在靶点内应用确定性补丁，并走一遍完整 AST 复扫：阻断瞬间从 5 条降到 1 条，冻结文件改动 0 处，剩下的需要业务判断的 `document.write` 和循环依赖诚实地留给 TRAE 按契约处理。” |
 | **2:15–2:40** | 点开已修补文件 →「对照试修前」（[source-sandbox-diff.png](screenshots/flagship-delivery/source-sandbox-diff.png)）→「时间机器」→「健康护照」 | 展示可验证交付：“源码显微镜直接看红绿对照；时间机器自动留存两次快照对比；最后导出上线健康护照与纯净架构蓝图，还有 Windows 桌面实时哨兵版可以伴随 TRAE 边写边检。” |
-| **2:40–3:00** | 回到总结页 / 数据定格 | 收尾强记忆点：“我们用码镜自己的 48 条规则反扫码镜全部源码，拿到 0 阻断、0 警示、100/100 就绪分，195 条单元测试全部通过，原生支持 SARIF 2.1.0、Mermaid、多格式上下文包与单文件离线 HTML 双击体验。码镜不是替代 TRAE，而是让每一位用 TRAE 创造的同学，都能看懂架构、守住边界、放心交付。” |
+| **2:40–3:00** | 回到总结页 / 数据定格 | 收尾强记忆点：“我们用码镜自己的 48 条规则反扫码镜全部源码，拿到 0 阻断、0 警示、100/100 就绪分，201 条单元测试全部通过，原生支持 SARIF 2.1.0、Mermaid、多格式上下文包与单文件离线 HTML 双击体验。码镜不是替代 TRAE，而是让每一位用 TRAE 创造的同学，都能看懂架构、守住边界、放心交付。” |
 
 ---
 
@@ -109,7 +109,7 @@
 7. **Q：你们怎么保证分析的隐私安全，尤其是学生上传自己的科研代码？**  
    A：所有核心分析（解析、建图、审计、冲击波、推演、契约、沙盒试修）都在浏览器或本地 Electron 进程完成，源码零上传；GitHub 接入只读公开仓库；供应链只发包名和版本号；桌面端开启 `contextIsolation: true`、`nodeIntegration: false`、`sandbox: true`，写权限严格锁死在项目 `.trae/` 子目录且通过原子替换与哈希比对防误覆盖。
 8. **Q：非计算机专业的大学生能用得明白吗？**  
-   A：我们刻意做了「信息减法」与导览设计：首屏点「载入示例项目」有 5 步 60 秒交互式闭环导览；总览页直接告诉你“首要关注哪一条、为什么优先、下一步点哪里”；专业术语如阻断、循环依赖、手术靶点都附带通俗解释；不会改代码也没关系，点击「复制 TRAE 指令」直接粘贴回 TRAE 即可。
+   A：我们刻意做了「信息减法」与导览设计：首屏点「跟随样本导览」有 5 步 60 秒交互式闭环导览；总览页直接告诉你“首要关注哪一条、为什么优先、下一步点哪里”；专业术语如阻断、循环依赖、手术靶点都附带通俗解释；不会改代码也没关系，点击「复制 TRAE 指令」直接粘贴回 TRAE 即可。
 9. **Q：除了 JS/TS，科研同学大量用 Python 和 Go，支持到什么程度？**  
    A：内置 Python 与 Go 静态解析器，覆盖导入依赖、标准库识别、FastAPI/Flask/Gin/net/http 路由与外部端点、`requirements.txt`/`pyproject.toml`/`go.mod` 依赖清单，并针对科研与后端高频雷区专项编写了 `torch.load` / `pickle` / `yaml.load` 反序列化、SQL 注入、路径穿越、SSRF、Go Shell 注入与 TLS 校验关闭等规则，样本 4 可以现场验证。
 10. **Q：赛后还有哪些长期演进规划？**  

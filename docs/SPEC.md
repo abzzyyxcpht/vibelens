@@ -975,5 +975,17 @@ npm run build
 - **多智能体协同分工读数与护栏防火墙实时压测（`src/core/agent/handoff.ts`）**：纯函数 `buildAgentHandoffPlan` 基于真实 AST、循环分量与规则结果计算四类角色智能体的待处理任务计数（显示在角色 HUD 药丸上）；`buildGuardrailStressProbe` 面向当前项目的真实冻结白名单文件构造只读拦截演练补丁（不修改任何源码），在右侧 Diff 工作台与 `/probe` 斜杠命令中实时验证护栏拦截（`blocked-frozen` / `blocked-unsafe`）并记录工具轨迹。
 - **多目标编码智能体上下文手术包与 Token 拆解（`src/core/compiler/contextCapsule.ts`）**：扩展 `targetFormat` 支持 `trae`（TRAE Builder/SOLO）、`claude`（Claude Code XML 结构标签）与 `codex`（OpenAI Codex / Kimi Code 最小补丁协议），并输出 `tokenBreakdown`（目标源码 / 上游契约 / 下游骨架 / 护栏指令分项占比），在手术包浮层以四段光学刻度条直观呈现。
 
+### 19.11 发布候选收官契约（1.0.0-rc.1）
+
+- **版本单一事实源**：`package.json`、`package-lock.json`、设置页版本回退值、SARIF `tool.driver.version` 统一为 `1.0.0-rc.1`；桌面启动脚本优先匹配 `release/VibeLens-1.0.0-rc.1-portable.exe`，未打包时回退既有 0.2.1 便携 EXE。
+- **SARIF 2.1.0 合规收口**：`tool.driver.informationUri` 指向真实仓库 `https://github.com/abzzyyxcpht/vibelens`；`artifactLocation.uri` 按 POSIX 分段 `encodeURIComponent`（空格、`#`、`?`、中文路径不再产生非法 URI）。空项目导出仍生成合法 `rules/results` 空数组。验收方式为下载官方 SARIF 2.1.0 JSON Schema 后用 ajv 编译校验两个内置样本与空项目报告，全部通过。
+- **Mermaid 转义与裁剪透明**：标签依次转义 `& < > "` 与换行；`MermaidGraphResult` 新增 `totalFileCount` / `totalEdgeCount`，裁剪时在 `flowchart LR` 后插入 `%% 已裁剪：展示 X / Y 个文件节点…非完整架构` 注释，复制提示同步标注裁剪比例，禁止让用户把核心风险子图误认为完整架构。
+- **Claude XML 上下文包注入防护**：动态文本统一经 `redactSecrets` 脱敏后再 `escapeXmlText`（`& < >`），标签属性使用 `escapeXmlAttr`；`<target_source>` 等结构标签只由渲染器闭合，源码内的伪闭合标签会转义为文本。
+- **Token 口径**：`tokenBreakdown` 与总包 Token 均为本地确定性估算（ASCII ≈4 字符/token，非 ASCII ≈1.5 字符/token），界面显式标注「非模型实际计量」，实际消耗以模型返回 usage 为准。
+- **多智能体与护栏表述真实性**：角色 HUD 计数来自真实 findings / SCC / 冻结白名单，界面注明「为待办规划，非 AI 已自动执行」；护栏压测提示按真实 `blocked-frozen` / `blocked-unsafe` / 放行数量统计，禁止硬编码「全部拦截」。探针为只读构造，不写入任何源码或工作区。
+- **参赛材料目录**：`docs/submission/` 承载产品简介、个人介绍模板、功能总览、用户路径、演示脚本、录制清单、TRAE 证明清单、截图清单与发布清单；个人信息与 Session ID 保留显式占位符，不虚构。
+- **本轮验证基线**：`npx tsc --noEmit` 0 错误；`npm test` 35 个测试文件 / 201 条测试通过；`npm run build` 成功；`npm run audit:samples` 与 `npm run audit:self` 通过（自检 188 文件、0 阻断、就绪分 100）；官方 Schema 校验 SARIF 通过；本地预览实测首屏、样本加载、风险详情、上下文包、SARIF 导出与双主题均可用，控制台零 error。
+- **外部接口探针归位**：原 `src/components/EndpointProbe.tsx` 内的网络请求迁至 `src/core/providers/endpointProbe.ts`（`probeEndpoint`），组件只管理 UI 状态，符合「第三方网络请求只允许出现在接入与 providers 层」的分层约束；探针仅由用户点击触发、单次 GET、不携带源码与凭证，并对 2xx / 非 2xx / 缺 CORS / 不可达四种结果给出确定性判定。
+
 
 

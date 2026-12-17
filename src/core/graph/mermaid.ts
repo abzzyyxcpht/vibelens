@@ -19,6 +19,8 @@ export interface MermaidGraphResult {
   code: string;
   nodeCount: number;
   edgeCount: number;
+  totalFileCount: number;
+  totalEdgeCount: number;
   trimmed: boolean;
 }
 
@@ -32,7 +34,12 @@ const SEVERITY_RANK: Record<Severity, number> = {
 };
 
 function escapeMermaidLabel(value: string): string {
-  return value.replace(/\r?\n/g, ' ').replace(/"/g, '&quot;');
+  return value
+    .replace(/\r?\n/g, ' ')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
 }
 
 function recordWorstSeverity(map: Map<string, Severity>, nodeId: string, severity: Severity): void {
@@ -165,10 +172,18 @@ export function renderMermaidGraph(
   lines.push('  classDef blocker fill:#fbeae7,stroke:#b42318,stroke-width:2px,color:#7a160f');
   lines.push('  classDef warning fill:#fbf0dd,stroke:#9a5608,stroke-width:1.5px,color:#6b3b05');
 
+  if (trimmed) {
+    const keptFileCount = sortedNodes.filter((node) => node.kind === 'file').length;
+    const comment = `%% 已裁剪：展示 ${keptFileCount} / ${allFileNodes.length} 个文件节点、${cappedEdges.length} / ${sortedEdges.length} 条依赖边，仅代表核心风险子图，非完整架构`;
+    lines.splice(1, 0, comment);
+  }
+
   return {
     code: lines.join('\n'),
     nodeCount: sortedNodes.length,
     edgeCount: cappedEdges.length,
+    totalFileCount: allFileNodes.length,
+    totalEdgeCount: sortedEdges.length,
     trimmed,
   };
 }

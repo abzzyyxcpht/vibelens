@@ -208,6 +208,9 @@ export function ContextCapsuleOverlay() {
             <p className="capsule-bar-legend">
               色段编码：钴蓝 目标源码 · 铜色 上游契约 · 钢蓝 下游骨架 · 翡翠 冻结护栏（浅槽为未启用切片；总包另含模块档案与执行协议，按中英字符比例确定性估算）
             </p>
+            <p className="capsule-bar-legend">
+              Token 为本地确定性估算值，不是模型实际计量结果；实际消耗以所调用模型返回的 usage 为准
+            </p>
           </section>
 
           <div className="capsule-grid">

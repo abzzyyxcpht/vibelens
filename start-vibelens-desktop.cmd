@@ -3,7 +3,8 @@ setlocal
 cd /d "%~dp0"
 title VibeLens Desktop
 
-set "APP=release\VibeLens-0.2.1-portable.exe"
+set "APP=release\VibeLens-1.0.0-rc.1-portable.exe"
+if not exist "%APP%" set "APP=release\VibeLens-0.2.1-portable.exe"
 if exist "%APP%" (
   start "" "%APP%"
   exit /b 0

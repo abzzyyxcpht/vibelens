@@ -65,13 +65,16 @@ describe('确定性 Mermaid 架构图导出（renderMermaidGraph）', () => {
     expect(trimmed.trimmed).toBe(true);
     expect(trimmed.nodeCount).toBeLessThanOrEqual(4);
     expect(trimmed.nodeCount).toBeGreaterThan(0);
+    expect(trimmed.totalFileCount).toBeGreaterThan(trimmed.nodeCount);
+    expect(trimmed.code.startsWith('flowchart LR\n%% 已裁剪')).toBe(true);
+    expect(trimmed.code).toContain('非完整架构');
 
     // 特殊字符路径（引号、括号、中括号）转义不破坏 Mermaid 语法
     const syntheticGraph: ArchitectureGraph = {
       nodes: [
         {
-          id: 'file:src/ui/View(1)[a]"q".tsx',
-          path: 'src/ui/View(1)[a]"q".tsx',
+          id: 'file:src/ui/View(1)[a]"q"&<x>.tsx',
+          path: 'src/ui/View(1)[a]"q"&<x>.tsx',
           kind: 'file',
           layer: 'ui',
           layerReason: 'test',
@@ -95,7 +98,7 @@ describe('确定性 Mermaid 架构图导出（renderMermaidGraph）', () => {
       edges: [
         {
           id: 'e1',
-          from: 'file:src/ui/View(1)[a]"q".tsx',
+          from: 'file:src/ui/View(1)[a]"q"&<x>.tsx',
           to: 'file:src/logic/core.ts',
           kind: 'import',
           symbols: [],
@@ -118,7 +121,7 @@ describe('确定性 Mermaid 架构图导出（renderMermaidGraph）', () => {
     const syntheticFindings: Finding[] = [];
     const escaped = renderMermaidGraph(syntheticGraph, syntheticFindings);
 
-    expect(escaped.code).toContain('n1["src/ui/View(1)[a]&quot;q&quot;.tsx"]');
+    expect(escaped.code).toContain('n1["src/ui/View(1)[a]&quot;q&quot;&amp;&lt;x&gt;.tsx"]');
     expect(escaped.code).toContain('n1 --> n0');
   });
 });

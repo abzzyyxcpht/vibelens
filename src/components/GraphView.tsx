@@ -228,7 +228,9 @@ export function GraphView() {
 
   const copyMermaid = useCallback(() => {
     const result = renderMermaidGraph(graph, findings);
-    const trimmedHint = result.trimmed ? '（已按核心风险子图裁剪）' : '';
+    const trimmedHint = result.trimmed
+      ? `；已裁剪，仅核心风险子图（${result.nodeCount}/${result.totalFileCount} 文件，非完整架构）`
+      : '';
     void copyWithFeedback(
       result.code,
       `已复制 Mermaid 架构图（${result.nodeCount} 节点 / ${result.edgeCount} 条边）${trimmedHint}`,
